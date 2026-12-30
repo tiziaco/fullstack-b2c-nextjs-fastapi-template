@@ -37,7 +37,9 @@ What earns a test is conditional rendering, state, or a mapping:
 - `MenuNavigator`'s active-route match
 - `SettingsDialog`'s tab state and `footerSlot`
 - `ServerHealthIndicator`'s status colours
-- `ClerkUserPanel`'s user mapping
+- `ClerkUserPanel`'s fallbacks and menu actions
+- `AuthContextProvider`'s mapping from Clerk's user and claims (mock `@clerk/nextjs`; everywhere else,
+  mock `useAppAuth` from `@app/auth`)
 
 ## Four traps specific to this workspace
 

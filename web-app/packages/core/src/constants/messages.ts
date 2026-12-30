@@ -12,6 +12,8 @@ export const messages = {
     notFound: "Resource not found.",
     conflictError: "This conflicts with the current state.",
     validationError: "Invalid data.",
+    signOutFailed:
+      "Sign-out failed, so you're still signed in. Check your connection.",
     genericError: "Something went wrong. Please try again.",
   },
 } as const

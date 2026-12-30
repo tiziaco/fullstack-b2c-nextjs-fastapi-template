@@ -24,7 +24,7 @@ app/
 │   │   └── web/                # The application (port 3000)
 │   └── packages/
 │       ├── api-client/        # @app/api-client — generated API client from the OpenAPI spec
-│       ├── auth/              # @app/auth — Role enum, useAppAuth(), getUserRole()
+│       ├── auth/              # @app/auth — AuthProvider, useAppAuth(), Role enum, getUserRole()
 │       ├── core/              # @app/core — cn(), NavItem, copy; no renderer, no DOM
 │       ├── ui/                # @app/ui — shadcn/Base UI primitives (web only)
 │       └── components/        # @app/components — composed app chrome, built on @app/ui

@@ -124,7 +124,8 @@ repo/
     │   └── <portal>/                # Next.js app
     │       ├── next.config.ts       # transpilePackages
     │       └── src/
-    │           ├── app/layout.tsx   # provider wiring
+    │           ├── app/layout.tsx   # AuthProvider
+    │           ├── app/(dashboard)/layout.tsx  # QueryProvider (§6.3)
     │           ├── providers/
     │           │   └── query-provider.tsx
     │           ├── hooks/api/       # app-level mutation wrappers
@@ -734,15 +735,27 @@ already enforces: whatever supplies `useAppAuth()` must sit above anything that 
 query, so `useApiFetch` can read a token when a generated hook calls it.
 
 ```tsx
+// app/layout.tsx — every route
 <AuthProvider>          {/* provides useAppAuth() / getToken            */}
-  <QueryProvider>       {/* QueryClient + global error → toast, §6.4    */}
-    <ThemeProvider>
-      {children}
-      <Toaster />
-    </ThemeProvider>
-  </QueryProvider>
+  <ThemeProvider>
+    {children}
+    <Toaster />
+  </ThemeProvider>
 </AuthProvider>
+
+// app/(dashboard)/layout.tsx — signed-in routes
+<QueryProvider>         {/* QueryClient + global error → toast, §6.4    */}
+  {children}
+</QueryProvider>
 ```
+
+`QueryProvider` sits in the signed-in route group so the cache lives only as long as the
+signed-in shell: leaving the group drops the previous user's data. A route outside it
+cannot call a generated hook (see §6.6 for public routes).
+
+`getToken` must wait until the auth SDK knows the session. If it answers `null` while the
+SDK loads or switches sessions, the first queries after sign-in go out without a token
+and fail.
 
 `next.config.ts` must still transpile the workspace packages, since they ship raw TS:
 
@@ -1260,6 +1273,8 @@ overrides:
 - [ ] `NEXT_PUBLIC_API_URL` in `.env.example` and `.env.local`
 - [ ] `AuthProvider` sits above `QueryProvider` and anything issuing a query — no
       `ApiClientProvider`, no ordering requirement beyond that
+- [ ] `QueryProvider` is mounted in the signed-in route group's layout, not the root (§6.3)
+- [ ] `getToken` waits for the session to settle instead of returning `null` (§6.3)
 - [ ] `QueryProvider` creates the `QueryClient` inside `useState`; `QueryCache` /
       `MutationCache` map errors to curated copy; query errors are gated on first load
       with a `meta` opt-out; `retry` is a predicate that skips 4xx; devtools kept,

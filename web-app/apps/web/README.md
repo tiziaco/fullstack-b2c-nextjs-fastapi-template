@@ -96,17 +96,16 @@ The app will be available at http://localhost:3000.
 ```
 src/
 ├── app/
-│   ├── (dashboard)/   # Authenticated routes (home)
+│   ├── (dashboard)/   # Authenticated routes (home); its layout mounts QueryProvider
 │   ├── (auth)/        # Auth routes (sign-in, sign-up)
-│   ├── layout.tsx     # Root layout
-│   └── page.tsx       # Root redirect
+│   └── layout.tsx     # Root layout: AuthProvider, theme, toaster
 ├── components/
 │   ├── layout/        # Sidebar, header, shell components
 │   └── settings/      # Settings UI
 ├── hooks/             # Custom React hooks
 ├── lib/               # Utilities, API helpers, env config
 ├── providers/         # React context providers
-├── proxy.ts           # Clerk middleware
+├── proxy.ts           # Clerk middleware; also redirects / to /home
 └── styles/            # Global CSS
 ```
 
@@ -139,7 +138,8 @@ if (role === Role.ADMIN) { ... }
 
 `<Show when={{ role: "..." }}>` is not used here — it checks Clerk *organization* roles,
 which this template does not have. Gate explicitly on `role` from `useAppAuth()`
-instead. See `web-app/CLAUDE.md` for the full rationale and the server-side equivalent.
+instead. Sign out with `signOut()` from the same hook, which also drops the user's cached
+data. See `web-app/CLAUDE.md` for the full rationale and the server-side equivalent.
 
 ---
 
@@ -152,7 +152,7 @@ instead. See `web-app/CLAUDE.md` for the full rationale and the server-side equi
 - **`@app/components`** — composed chrome (`AppSidebar`, `UserDetailsPanel`,
   `SettingsDialog`, …) built on `@app/ui`. No barrel:
   `import { AppSidebar } from "@app/components/layout/app-sidebar"`.
-- **`@app/auth`** — `Role` enum, `useAppAuth()`, `getUserRole()`
+- **`@app/auth`** — `AuthProvider`, `useAppAuth()`, `AppUser`, `Role` enum, `getUserRole()`
 - **`@app/api-client`** — generated API client (types, endpoints, hooks) from the OpenAPI spec
 
 Always check `packages/ui` and `packages/components` before creating new components. A

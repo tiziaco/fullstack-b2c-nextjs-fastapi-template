@@ -1,9 +1,7 @@
 import { Inter } from "next/font/google"
 import { ThemeProvider } from "@app/ui/theme-provider"
 import { Toaster } from "@app/ui/sonner"
-import { ClerkProvider } from "@clerk/nextjs"
 import { AuthProvider } from "@app/auth"
-import { QueryProvider } from "@/providers/query-provider"
 
 import type { Metadata } from "next"
 import "@/styles/globals.css"
@@ -31,22 +29,23 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning className={inter.variable}>
-      <body className="antialiased min-h-screen bg-background">
-        <ClerkProvider>
-          <AuthProvider>
-            <QueryProvider>
-              <ThemeProvider
-                attribute="class"
-                defaultTheme="system"
-                enableSystem
-                disableTransitionOnChange
-              >
-                {children}
-                <Toaster position="bottom-right" />
-              </ThemeProvider>
-            </QueryProvider>
-          </AuthProvider>
-        </ClerkProvider>
+      {/* Extensions such as Grammarly add attributes to <body> before React
+          hydrates. */}
+      <body
+        suppressHydrationWarning
+        className="antialiased min-h-screen bg-background"
+      >
+        <AuthProvider signOutUrl="/sign-in">
+          <ThemeProvider
+            attribute="class"
+            defaultTheme="system"
+            enableSystem
+            disableTransitionOnChange
+          >
+            {children}
+            <Toaster position="bottom-right" />
+          </ThemeProvider>
+        </AuthProvider>
       </body>
     </html>
   )
