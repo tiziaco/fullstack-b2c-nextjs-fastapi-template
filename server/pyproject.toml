@@ -14,8 +14,8 @@ dependencies = [
     "langchain-openai>=1.0.2",
     "langfuse==3.9.1",
     "langgraph>=1.0.2",
-    "langgraph-checkpoint-postgres>=3.0.1",
-    "pyjwt[crypto]>=2.9.0",
+    "langgraph-checkpoint-postgres>=3.1.3",
+    "pyjwt[crypto]>=2.15.0",
     # >=7.0.0: app/integrations/clerk/client.py imports ClerkBaseError, the
     # common base of ClerkErrors and SDKError. Verified present at 7.0.0; an
     # older resolve would fail the import at startup.
@@ -65,26 +65,6 @@ test = [
 
 
 [tool.uv]
-# TEMPORARY HOLD — one left. Remove it in its own commit.
-#
-# openai sits under langchain-openai on every LLM call, a path the test suite
-# mocks, so a green run would not prove a bump working. It needs a manual
-# smoke against the real API before the ceiling moves:
-#
-#   openai <4   (3.7.0 in the lock; the 4.x major is what is held)
-#     The earlier <2.34 and <3 ceilings are both gone. LLMRegistry stores
-#     configuration and builds clients on first use, so importing app.main
-#     needs no key and `make check-contract` runs without secrets as CI
-#     expects; tests/unit/services/test_llm_service_import.py guards that.
-#
-# A constraint rather than an entry in [project.dependencies]: openai is a
-# transitive dependency, so this bounds it if something pulls it in without
-# claiming the project depends on it directly. It is a hold, not a statement
-# about what the project supports.
-constraint-dependencies = [
-    "openai<4",
-]
-
 # `uv sync` and `uv run` install these with no flags, so a fresh clone can run
 # `make test` without anyone remembering `--group test`.
 #
