@@ -32,14 +32,6 @@
       "source": "clerk/skills",
       "sourceType": "github"
     },
-    "clerk-setup": {
-      "commit": "2daa3320d35ce7093159b0abbd7bef37fd2da871",
-      "computedHash": "b854646d1ac2038e3fdb842f0d896138edc7f4059787f637ed2e0dafcd074044",
-      "installMode": "copy",
-      "skillPath": "skills/clerk-setup/SKILL.md",
-      "source": "clerk/skills",
-      "sourceType": "github"
-    },
     "clerk-webhooks": {
       "commit": "2daa3320d35ce7093159b0abbd7bef37fd2da871",
       "computedHash": "aef70038594a6e4be784a00719d54a758bb9b91fbc915143f563216bc362efc9",
