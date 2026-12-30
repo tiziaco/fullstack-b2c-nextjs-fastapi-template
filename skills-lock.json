@@ -1,30 +1,45 @@
 {
-  "version": 1,
   "skills": {
     "clerk": {
+      "commit": "2daa3320d35ce7093159b0abbd7bef37fd2da871",
+      "computedHash": "1ce4e78b0b8c48cab3ffc5777e499970176e0ef6a9f2ebf4539bf1ba7ea3cdcf",
+      "installMode": "copy",
+      "skillPath": "skills/clerk/SKILL.md",
       "source": "clerk/skills",
-      "sourceType": "github",
-      "computedHash": "6108ab89edb9357a3e5991cca0cdfc5b370a1afc6ab49ce8d3ed2f31239a9e5a"
+      "sourceType": "github"
     },
     "clerk-backend-api": {
+      "commit": "2daa3320d35ce7093159b0abbd7bef37fd2da871",
+      "computedHash": "c75f2815bb1cee223bb52ceab19a693775d0d038c7e53b2ca8a02168bdd8b103",
+      "installMode": "copy",
+      "skillPath": "skills/clerk-backend-api/SKILL.md",
       "source": "clerk/skills",
-      "sourceType": "github",
-      "computedHash": "b550d2d1c5d41d4820268c4faa4a23fa966fe98221c068327b19760bf4937961"
+      "sourceType": "github"
     },
     "clerk-nextjs-patterns": {
+      "commit": "2daa3320d35ce7093159b0abbd7bef37fd2da871",
+      "computedHash": "838c8b8f8b127bfe967d2429381f7d4bf77f37506e17b9bd2499bce4805a4a63",
+      "installMode": "copy",
+      "skillPath": "skills/clerk-nextjs-patterns/SKILL.md",
       "source": "clerk/skills",
-      "sourceType": "github",
-      "computedHash": "722d79f7610ff60878d5b73b8f53faa51aff729c43b44222faedc7fa926e332f"
+      "sourceType": "github"
     },
     "clerk-setup": {
+      "commit": "2daa3320d35ce7093159b0abbd7bef37fd2da871",
+      "computedHash": "b854646d1ac2038e3fdb842f0d896138edc7f4059787f637ed2e0dafcd074044",
+      "installMode": "copy",
+      "skillPath": "skills/clerk-setup/SKILL.md",
       "source": "clerk/skills",
-      "sourceType": "github",
-      "computedHash": "40670b1b6e109fa1a3b2d9e111642ec920409d4b3bb9afadb58b7d2f5f1019a6"
+      "sourceType": "github"
     },
     "clerk-webhooks": {
+      "commit": "2daa3320d35ce7093159b0abbd7bef37fd2da871",
+      "computedHash": "aef70038594a6e4be784a00719d54a758bb9b91fbc915143f563216bc362efc9",
+      "installMode": "copy",
+      "skillPath": "skills/clerk-webhooks/SKILL.md",
       "source": "clerk/skills",
-      "sourceType": "github",
-      "computedHash": "1e64996a3993027a25dcf1032a4ed13f0aa8607801fb2d1d27d653666aa9b929"
+      "sourceType": "github"
     }
-  }
+  },
+  "version": 2
 }
