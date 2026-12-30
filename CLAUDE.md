@@ -185,6 +185,21 @@ PKCE client behind Swagger's Authorize button on `/docs`. See [`docs/setup/clerk
 in `scripts/clerk/`, and `make clerk-check-config` guards the committed instance baseline
 against dashboard drift.
 
+When running the `clerk` CLI directly (the `clerk-cli` skill), this repo's rules win over
+the skill's:
+
+- **Setup goes through `make clerk-*`**, not `clerk init`. The `clerk-setup` skill that the
+  other Clerk skills refer to is deliberately not installed.
+- **Always pass `--app <CLERK_APP_ID> --instance dev`.** The repo is not linked to a Clerk
+  application, so commands cannot find it on their own. Read the id from the root `.env`;
+  only the Makefile loads that file, your shell does not.
+- **Change instance settings only in `scripts/clerk/config.json`**, then run
+  `make clerk-apply-config`. `clerk config patch` and `clerk enable` skip confirmation when
+  an agent runs them, and leave the instance out of step with the baseline.
+- **To sign in to the web app, impersonate only the users in `scripts/clerk/dev-users.json`**:
+  `clerk impersonate dev-user@example.com --app <id> --instance dev --print`. The URL it
+  prints works like a password, so keep it out of commits, PRs and logs.
+
 The `server/.env.<ENV>` file is selected by the `APP_ENV` variable (default: `development`).
 
 Install the repo's git hooks once per clone:
