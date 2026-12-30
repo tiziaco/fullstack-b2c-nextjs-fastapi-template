@@ -175,6 +175,20 @@ describe("getToken", () => {
     expect(await renderAuth().result.current.getToken()).toBe("jwt")
     expect(clerk.getToken).toHaveBeenCalledTimes(1)
   })
+
+  // On the server the session never settles, so waiting for it only delays
+  // Clerk's own error by the full timeout.
+  it("fails at once during server rendering", async () => {
+    clerk.instance.session = undefined
+    clerk.getToken.mockRejectedValueOnce(new Error("browser only"))
+    const { getToken } = renderAuth().result.current
+
+    vi.stubGlobal("window", undefined)
+    const token = getToken()
+    vi.unstubAllGlobals()
+
+    await expect(token).rejects.toThrow("browser only")
+  })
 })
 
 /** Clerk's signOut when it works: no session left, then the callback runs. */

@@ -111,6 +111,8 @@ export function AuthContextProvider({
   // wait for the session to settle first.
   const clerk = useClerk()
   const getToken = useCallback(async () => {
+    // On the server no session ever settles; Clerk rejects at once, saying why.
+    if (typeof window === "undefined") return clerkGetToken()
     await authStateReady(clerk)
     return clerkGetToken()
   }, [clerk, clerkGetToken])
