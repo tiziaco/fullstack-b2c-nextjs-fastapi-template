@@ -101,6 +101,9 @@ app = FastAPI(
     docs_url=None if _is_production else "/docs",
     redoc_url=None if _is_production else "/redoc",
     lifespan=lifespan,
+    # Langfuse above registers a global tracer provider, and FastAPI would trace
+    # every request into it. Langfuse is for LLM traces only.
+    telemetry={"tracing": False},
     swagger_ui_oauth2_redirect_url="/oauth2-redirect",
     swagger_ui_init_oauth={
         "clientId": settings.auth.OAUTH_CLIENT_ID,
