@@ -66,7 +66,7 @@ export function UserDetailsPanel({
           render={
             <SidebarMenuButton
               size="lg"
-              className="cursor-pointer data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
+              className="cursor-pointer data-popup-open:bg-sidebar-accent data-popup-open:text-sidebar-accent-foreground"
             />
           }
         >
@@ -89,7 +89,7 @@ export function UserDetailsPanel({
           <ChevronsUpDown className="ml-auto size-4" />
         </DropdownMenuTrigger>
         <DropdownMenuContent
-          className="w-(--radix-dropdown-menu-trigger-width) min-w-56"
+          className="min-w-56"
           side={isMobile ? "bottom" : "top"}
           align="end"
           sideOffset={4}

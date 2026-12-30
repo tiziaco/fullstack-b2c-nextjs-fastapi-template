@@ -1,5 +1,3 @@
-"use client"
-
 import Image from "next/image"
 import { SidebarMenu, SidebarMenuItem } from "@app/ui/sidebar"
 
@@ -24,8 +22,9 @@ export function CompanyLogo({ src, alt = "Logo", text }: CompanyLogoProps) {
             width={44}
             height={32}
             // Collapsed, the sidebar toggle takes the mark's place while the header
-            // (AppSidebar's group/header) is hovered or the toggle has keyboard focus.
-            className="h-8 w-11 max-w-none shrink-0 object-contain group-data-[collapsible=icon]:group-hover/header:invisible group-data-[collapsible=icon]:group-has-[button:focus-visible]/header:invisible"
+            // (AppSidebar's group/header) is hovered, the toggle has keyboard focus, or
+            // the device cannot hover.
+            className="h-8 w-11 max-w-none shrink-0 object-contain group-data-[collapsible=icon]:group-hover/header:invisible group-data-[collapsible=icon]:group-has-[button:focus-visible]/header:invisible [@media(hover:none)]:group-data-[collapsible=icon]:invisible"
           />
           <span className="truncate text-sm font-bold tracking-widest text-brand group-data-[collapsible=icon]:hidden">
             {text}
