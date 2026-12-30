@@ -11,7 +11,7 @@ should be inverted rather than deleted, so the fix is what makes it pass.
 ## Sidebar nav sub-items never render
 
 **Status:** open. Dormant — nothing in the template triggers it.
-**Where:** `packages/components/src/layout/nav-sidebar.tsx`, the `hasItems` branch of `MenuNavigator`
+**Where:** `packages/components/src/layout/nav-sidebar.tsx`, the `item.items` branch of `MenuNavigator`
 **Pinned by:** `packages/components/src/layout/nav-sidebar.test.tsx` →
 `"does not render sub-items: the panel is closed and has no trigger"`
 
