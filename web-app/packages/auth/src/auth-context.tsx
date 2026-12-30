@@ -122,11 +122,17 @@ export function AuthContextProvider({
     // a network error and runs it anyway, so ask the client what is left. Throwing
     // here also stops the route refresh that follows, which offline would replace
     // the page with the browser's error page.
-    await endSession(() => {
-      if (clerk.client?.signedInSessions.length) {
-        throw new Error("Sign-out failed: the session is still active")
-      }
-    })
+    try {
+      await endSession(() => {
+        if (clerk.client?.signedInSessions.length) {
+          throw new Error("Sign-out failed: the session is still active")
+        }
+      })
+    } catch (error) {
+      // Still here, so the reload below has to work again.
+      signingOut.current = false
+      throw error
+    }
     window.location.assign(signOutUrl)
   }, [clerk, endSession, signOutUrl])
 

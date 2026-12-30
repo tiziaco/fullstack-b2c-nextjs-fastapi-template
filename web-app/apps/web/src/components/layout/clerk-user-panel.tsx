@@ -13,7 +13,8 @@ export function ClerkUserPanel() {
   async function handleSignOut() {
     try {
       await signOut()
-    } catch {
+    } catch (error) {
+      console.error("Sign-out failed", error)
       // Stays until acted on: after a failed attempt Clerk reports no user, so
       // the panel is a skeleton and this is the only way to try again.
       toast.error(messages.toasts.signOutFailed, {

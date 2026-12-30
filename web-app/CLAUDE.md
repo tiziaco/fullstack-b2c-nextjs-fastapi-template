@@ -234,7 +234,9 @@ the session, so a query fired during first load or right after sign-in still car
 **Signing out:** `signOut()` from `useAppAuth()`, never `useClerk().signOut` or a router push. It
 ends the session, then loads `AuthProvider`'s `signOutUrl` as a new document, so nothing the
 previous user cached survives. If the session could not be ended it rejects and stays on the page;
-the caller must tell the user, as `ClerkUserPanel` does. When the user changes any other way
+the caller must tell the user, as `ClerkUserPanel` does. `proxy.ts` sends `Cache-Control: no-store`
+on every protected page, so Back after signing out cannot restore it from the browser's back/forward
+cache. A static public page that links into the dashboard would need the header too. When the user changes any other way
 (signed out in another tab, session expired or revoked, another account), `AuthContextProvider`
 reloads the document for the same reason. `QueryProvider` sits in `(dashboard)/layout.tsx`, not the root
 layout, for the same reason: a route outside that group cannot call a generated hook.

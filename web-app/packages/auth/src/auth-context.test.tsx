@@ -282,4 +282,17 @@ describe("when the signed-in user changes", () => {
     expect(reload).not.toHaveBeenCalled()
     expect(assign).toHaveBeenCalledExactlyOnceWith("/sign-in")
   })
+
+  // After a failed sign-out Clerk's token refresh can settle the tab on no
+  // session. The reload is what recovers it.
+  it("still reloads after a sign-out that failed", async () => {
+    clerk.endSession.mockRejectedValue(new Error("500"))
+    const { result, rerender } = renderAuth("/sign-in")
+    await expect(result.current.signOut()).rejects.toThrow("500")
+
+    clerk.userId = null
+    rerender()
+
+    expect(reload).toHaveBeenCalledOnce()
+  })
 })

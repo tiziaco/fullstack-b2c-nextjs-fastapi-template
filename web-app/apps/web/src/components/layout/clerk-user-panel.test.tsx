@@ -88,12 +88,16 @@ describe("ClerkUserPanel", () => {
   // Once Clerk has tried to sign out, the panel is a skeleton with no menu, so
   // the toast is the only way left to try again.
   it("says so when signing out fails, and offers another try", async () => {
-    mocks.signOut.mockRejectedValueOnce(new Error("offline"))
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {})
+    const error = new Error("offline")
+    mocks.signOut.mockRejectedValueOnce(error)
     render(<Toaster />)
     renderPanel()
     await pick(/Log out/)
 
     expect(await screen.findByText(/still signed in/)).toBeInTheDocument()
+    expect(logged).toHaveBeenCalledWith("Sign-out failed", error)
+    logged.mockRestore()
     await userEvent.click(screen.getByRole("button", { name: "Try again" }))
     expect(mocks.signOut).toHaveBeenCalledTimes(2)
   })

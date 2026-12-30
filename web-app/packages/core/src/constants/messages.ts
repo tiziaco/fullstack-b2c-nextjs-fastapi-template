@@ -13,7 +13,7 @@ export const messages = {
     conflictError: "This conflicts with the current state.",
     validationError: "Invalid data.",
     signOutFailed:
-      "Sign-out failed, so you're still signed in. Check your connection.",
+      "Sign-out failed, so you're still signed in. Please try again.",
     genericError: "Something went wrong. Please try again.",
   },
 } as const

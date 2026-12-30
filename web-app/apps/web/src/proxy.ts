@@ -31,6 +31,14 @@ export default clerkMiddleware(async (auth, req) => {
   // that renders private data itself, a route handler or a server action needs
   // its own check. See "Authentication" in web-app/CLAUDE.md.
   await auth.protect()
+
+  // Back after signing out could otherwise restore this page, with the previous
+  // user's data, from the browser's back/forward cache: no request, so nothing
+  // here would run. Next.js already sends no-store on pages it renders per
+  // request; this covers the static ones.
+  const response = NextResponse.next()
+  response.headers.set("Cache-Control", "private, no-store")
+  return response
 })
 
 export const config = {
