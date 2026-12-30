@@ -25,7 +25,7 @@ export const GetRootResponse = zod
     swagger_url: zod.string().describe("Path to the Swagger UI"),
     version: zod.string().describe("Application version"),
   })
-  .describe("Basic API metadata returned by GET \/.")
+  .describe("Basic API metadata returned by GET /.")
 
 /**
  * Minimal public health check endpoint for container orchestration and load balancers. Returns basic status without sensitive details.
@@ -38,7 +38,7 @@ export const GetHealthResponse = zod
       .datetime({ offset: true })
       .describe("When the check ran"),
   })
-  .describe("Minimal public health check returned by GET \/health.")
+  .describe("Minimal public health check returned by GET /health.")
 
 /**
  * Detailed readiness check with component-level health information. Requires authentication. Use this endpoint for monitoring dashboards and operational visibility.
@@ -101,4 +101,4 @@ export const GetReadinessResponse = zod
       .describe("When the check ran"),
     version: zod.string().describe("Application version"),
   })
-  .describe("Detailed authenticated readiness returned by GET \/ready.")
+  .describe("Detailed authenticated readiness returned by GET /ready.")

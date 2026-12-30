@@ -64,7 +64,12 @@ export const useAdminPingHook = (): ((
 }
 
 export const getAdminPingQueryKey = () => {
-  return [`/api/v1/admin/ping`] as const
+  const queryKey = [`/api/v1/admin/ping`] as const
+  return queryKey as DataTag<
+    typeof queryKey,
+    Awaited<ReturnType<ReturnType<typeof useAdminPingHook>>>,
+    ErrorType<unknown>
+  >
 }
 
 export const useAdminPingQueryOptions = <
@@ -94,7 +99,13 @@ export const useAdminPingQueryOptions = <
     Awaited<ReturnType<ReturnType<typeof useAdminPingHook>>>,
     TError,
     TData
-  > & { queryKey: DataTag<QueryKey, TData, TError> }
+  > & {
+    queryKey: DataTag<
+      QueryKey,
+      Awaited<ReturnType<ReturnType<typeof useAdminPingHook>>>,
+      TError
+    >
+  }
 }
 
 export type AdminPingQueryResult = NonNullable<
@@ -102,6 +113,10 @@ export type AdminPingQueryResult = NonNullable<
 >
 export type AdminPingQueryError = ErrorType<unknown>
 
+/**
+ * Returns 200 for a caller whose role is `admin`, 403 otherwise. Exists to verify the role claim, the middleware and require_role() end to end.
+ * @summary Admin-only smoke endpoint
+ */
 export function useAdminPing<
   TData = Awaited<ReturnType<ReturnType<typeof useAdminPingHook>>>,
   TError = ErrorType<unknown>,
@@ -126,8 +141,16 @@ export function useAdminPing<
   },
   queryClient?: QueryClient,
 ): DefinedUseQueryResult<TData, TError> & {
-  queryKey: DataTag<QueryKey, TData, TError>
+  queryKey: DataTag<
+    QueryKey,
+    Awaited<ReturnType<ReturnType<typeof useAdminPingHook>>>,
+    TError
+  >
 }
+/**
+ * Returns 200 for a caller whose role is `admin`, 403 otherwise. Exists to verify the role claim, the middleware and require_role() end to end.
+ * @summary Admin-only smoke endpoint
+ */
 export function useAdminPing<
   TData = Awaited<ReturnType<ReturnType<typeof useAdminPingHook>>>,
   TError = ErrorType<unknown>,
@@ -152,30 +175,16 @@ export function useAdminPing<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & {
-  queryKey: DataTag<QueryKey, TData, TError>
-}
-export function useAdminPing<
-  TData = Awaited<ReturnType<ReturnType<typeof useAdminPingHook>>>,
-  TError = ErrorType<unknown>,
->(
-  options?: {
-    query?: Partial<
-      UseQueryOptions<
-        Awaited<ReturnType<ReturnType<typeof useAdminPingHook>>>,
-        TError,
-        TData
-      >
-    >
-    request?: SecondParameter<ReturnType<typeof useApiFetch>>
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & {
-  queryKey: DataTag<QueryKey, TData, TError>
+  queryKey: DataTag<
+    QueryKey,
+    Awaited<ReturnType<ReturnType<typeof useAdminPingHook>>>,
+    TError
+  >
 }
 /**
+ * Returns 200 for a caller whose role is `admin`, 403 otherwise. Exists to verify the role claim, the middleware and require_role() end to end.
  * @summary Admin-only smoke endpoint
  */
-
 export function useAdminPing<
   TData = Awaited<ReturnType<ReturnType<typeof useAdminPingHook>>>,
   TError = ErrorType<unknown>,
@@ -192,14 +201,50 @@ export function useAdminPing<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & {
-  queryKey: DataTag<QueryKey, TData, TError>
+  queryKey: DataTag<
+    QueryKey,
+    Awaited<ReturnType<ReturnType<typeof useAdminPingHook>>>,
+    TError
+  >
+}
+/**
+ * Returns 200 for a caller whose role is `admin`, 403 otherwise. Exists to verify the role claim, the middleware and require_role() end to end.
+ * @summary Admin-only smoke endpoint
+ */
+export function useAdminPing<
+  TData = Awaited<ReturnType<ReturnType<typeof useAdminPingHook>>>,
+  TError = ErrorType<unknown>,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<ReturnType<typeof useAdminPingHook>>>,
+        TError,
+        TData
+      >
+    >
+    request?: SecondParameter<ReturnType<typeof useApiFetch>>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<
+    QueryKey,
+    Awaited<ReturnType<ReturnType<typeof useAdminPingHook>>>,
+    TError
+  >
 } {
   const queryOptions = useAdminPingQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<
     TData,
     TError
-  > & { queryKey: DataTag<QueryKey, TData, TError> }
+  > & {
+    queryKey: DataTag<
+      QueryKey,
+      Awaited<ReturnType<ReturnType<typeof useAdminPingHook>>>,
+      TError
+    >
+  }
 
   return withQueryKey(query, queryOptions.queryKey)
 }

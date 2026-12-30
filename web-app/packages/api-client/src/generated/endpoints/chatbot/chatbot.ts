@@ -33,6 +33,44 @@ import type { ErrorType } from "../../../use-api-fetch"
 
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1]
 
+const getHeaders = (
+  ...sources: (
+    | RequestInit["headers"]
+    | Record<
+        string,
+        string | number | boolean | bigint | readonly string[] | undefined
+      >
+  )[]
+) => {
+  const seen = new Set<string>()
+  const layers: [string, string | readonly string[]][][] = []
+  for (const source of sources.reverse()) {
+    if (!source) continue
+    const entries =
+      source instanceof Headers
+        ? source.entries()
+        : Symbol.iterator in source
+          ? Array.from(
+              source as Iterable<Iterable<string>>,
+              (entry) => Array.from(entry) as [string, string],
+            )
+          : Object.entries<
+              string | number | boolean | bigint | readonly string[] | undefined
+            >(source)
+    const layer: [string, string | readonly string[]][] = []
+    for (const [name, value] of entries) {
+      if (value !== undefined && !seen.has(name.toLowerCase()))
+        layer.push([name, typeof value === "object" ? value : String(value)])
+    }
+    for (const [name] of layer) seen.add(name.toLowerCase())
+    layers.push(layer)
+  }
+  return Object.fromEntries(layers.reverse().flat()) as Extract<
+    RequestInit["headers"],
+    Record<string, unknown>
+  >
+}
+
 const withQueryKey = <T extends object, K>(
   query: T,
   queryKey: K,
@@ -64,15 +102,6 @@ export const useSendChatMessageHook = (): ((
   chatRequest: ChatRequest,
   options?: Parameters<ReturnType<typeof useApiFetch>>[1],
 ) => Promise<ChatResponse>) => {
-  const getHeaders = (
-    h?: NonNullable<RequestInit["headers"]>,
-  ): Record<string, string | readonly string[]> => {
-    if (!h) return {}
-    if (h instanceof Headers) return Object.fromEntries(h.entries())
-    if (Array.isArray(h)) return Object.fromEntries(h)
-    return h
-  }
-
   const customFetcher = useApiFetch()
   return (
     conversationId: string,
@@ -82,10 +111,10 @@ export const useSendChatMessageHook = (): ((
     return customFetcher(getSendChatMessageUrl(conversationId), {
       ...options,
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        ...getHeaders(options?.headers),
-      },
+      headers: getHeaders(
+        { "Content-Type": "application/json" },
+        options?.headers,
+      ),
       body: JSON.stringify(chatRequest),
     })
   }
@@ -144,6 +173,7 @@ export type SendChatMessageMutationVariables = {
 }
 
 /**
+ * Process a chat message and return the AI agent's response.
  * @summary Send a message and get a response
  */
 export const useSendChatMessage = <
@@ -243,6 +273,7 @@ export type ClearChatHistoryMutationError = ErrorType<HTTPValidationError>
 export type ClearChatHistoryMutationVariables = { conversationId: string }
 
 /**
+ * Remove all messages from the specified chat conversation.
  * @summary Clear chat history
  */
 export const useClearChatHistory = <
@@ -292,7 +323,12 @@ export const useListChatMessagesHook = (): ((
 }
 
 export const getListChatMessagesQueryKey = (conversationId: string) => {
-  return [`/api/v1/chatbot/chat/${conversationId}/messages`] as const
+  const queryKey = [`/api/v1/chatbot/chat/${conversationId}/messages`] as const
+  return queryKey as DataTag<
+    typeof queryKey,
+    Awaited<ReturnType<ReturnType<typeof useListChatMessagesHook>>>,
+    ErrorType<HTTPValidationError>
+  >
 }
 
 export const useListChatMessagesQueryOptions = <
@@ -332,7 +368,13 @@ export const useListChatMessagesQueryOptions = <
     Awaited<ReturnType<ReturnType<typeof useListChatMessagesHook>>>,
     TError,
     TData
-  > & { queryKey: DataTag<QueryKey, TData, TError> }
+  > & {
+    queryKey: DataTag<
+      QueryKey,
+      Awaited<ReturnType<ReturnType<typeof useListChatMessagesHook>>>,
+      TError
+    >
+  }
 }
 
 export type ListChatMessagesQueryResult = NonNullable<
@@ -340,6 +382,10 @@ export type ListChatMessagesQueryResult = NonNullable<
 >
 export type ListChatMessagesQueryError = ErrorType<HTTPValidationError>
 
+/**
+ * Retrieve all messages from the specified chat conversation.
+ * @summary Get conversation chat history
+ */
 export function useListChatMessages<
   TData = Awaited<ReturnType<ReturnType<typeof useListChatMessagesHook>>>,
   TError = ErrorType<HTTPValidationError>,
@@ -365,8 +411,16 @@ export function useListChatMessages<
   },
   queryClient?: QueryClient,
 ): DefinedUseQueryResult<TData, TError> & {
-  queryKey: DataTag<QueryKey, TData, TError>
+  queryKey: DataTag<
+    QueryKey,
+    Awaited<ReturnType<ReturnType<typeof useListChatMessagesHook>>>,
+    TError
+  >
 }
+/**
+ * Retrieve all messages from the specified chat conversation.
+ * @summary Get conversation chat history
+ */
 export function useListChatMessages<
   TData = Awaited<ReturnType<ReturnType<typeof useListChatMessagesHook>>>,
   TError = ErrorType<HTTPValidationError>,
@@ -392,31 +446,16 @@ export function useListChatMessages<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & {
-  queryKey: DataTag<QueryKey, TData, TError>
-}
-export function useListChatMessages<
-  TData = Awaited<ReturnType<ReturnType<typeof useListChatMessagesHook>>>,
-  TError = ErrorType<HTTPValidationError>,
->(
-  conversationId: string,
-  options?: {
-    query?: Partial<
-      UseQueryOptions<
-        Awaited<ReturnType<ReturnType<typeof useListChatMessagesHook>>>,
-        TError,
-        TData
-      >
-    >
-    request?: SecondParameter<ReturnType<typeof useApiFetch>>
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & {
-  queryKey: DataTag<QueryKey, TData, TError>
+  queryKey: DataTag<
+    QueryKey,
+    Awaited<ReturnType<ReturnType<typeof useListChatMessagesHook>>>,
+    TError
+  >
 }
 /**
+ * Retrieve all messages from the specified chat conversation.
  * @summary Get conversation chat history
  */
-
 export function useListChatMessages<
   TData = Awaited<ReturnType<ReturnType<typeof useListChatMessagesHook>>>,
   TError = ErrorType<HTTPValidationError>,
@@ -434,14 +473,51 @@ export function useListChatMessages<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & {
-  queryKey: DataTag<QueryKey, TData, TError>
+  queryKey: DataTag<
+    QueryKey,
+    Awaited<ReturnType<ReturnType<typeof useListChatMessagesHook>>>,
+    TError
+  >
+}
+/**
+ * Retrieve all messages from the specified chat conversation.
+ * @summary Get conversation chat history
+ */
+export function useListChatMessages<
+  TData = Awaited<ReturnType<ReturnType<typeof useListChatMessagesHook>>>,
+  TError = ErrorType<HTTPValidationError>,
+>(
+  conversationId: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<ReturnType<typeof useListChatMessagesHook>>>,
+        TError,
+        TData
+      >
+    >
+    request?: SecondParameter<ReturnType<typeof useApiFetch>>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<
+    QueryKey,
+    Awaited<ReturnType<ReturnType<typeof useListChatMessagesHook>>>,
+    TError
+  >
 } {
   const queryOptions = useListChatMessagesQueryOptions(conversationId, options)
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<
     TData,
     TError
-  > & { queryKey: DataTag<QueryKey, TData, TError> }
+  > & {
+    queryKey: DataTag<
+      QueryKey,
+      Awaited<ReturnType<ReturnType<typeof useListChatMessagesHook>>>,
+      TError
+    >
+  }
 
   return withQueryKey(query, queryOptions.queryKey)
 }

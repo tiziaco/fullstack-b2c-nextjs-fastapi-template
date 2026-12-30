@@ -30,9 +30,9 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <ClerkProvider>
-      <html lang="en" suppressHydrationWarning className={inter.variable}>
-        <body className="antialiased min-h-screen bg-background">
+    <html lang="en" suppressHydrationWarning className={inter.variable}>
+      <body className="antialiased min-h-screen bg-background">
+        <ClerkProvider>
           <AuthProvider>
             <QueryProvider>
               <ThemeProvider
@@ -46,8 +46,8 @@ export default function RootLayout({
               </ThemeProvider>
             </QueryProvider>
           </AuthProvider>
-        </body>
-      </html>
-    </ClerkProvider>
+        </ClerkProvider>
+      </body>
+    </html>
   )
 }
