@@ -47,6 +47,10 @@ All foreign keys (e.g., `conversation.user_id`) reference the internal `id`. The
   `token_party_not_allowed`. See `docs/setup/clerk.md` §4–5 for the operational
   consequences, including why this makes `/docs` unsuitable for testing role-gated
   endpoints.
+- Validates the session status: a `sts` claim other than `active` is rejected as
+  `token_session_not_active`. Clerk marks a session `pending` while the user still owes a
+  task, such as MFA setup or a forced password reset, and treats it as signed out. OAuth
+  access tokens carry no `sts`.
 
 ### 2. Auth Middleware — `app/api/middlewares/auth.py`
 

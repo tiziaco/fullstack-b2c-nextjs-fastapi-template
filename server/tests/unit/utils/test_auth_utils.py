@@ -124,6 +124,24 @@ class TestVerifyToken:
         result = verifier.verify_token("valid.jwt.token")
         assert result is None
 
+    @pytest.mark.parametrize(("status", "accepted"), [("active", True), ("pending", False), ("unheard-of", False)])
+    @patch.object(ClerkJWTVerifier, "jwks_client", new_callable=lambda: property(lambda self: MagicMock()))
+    @patch("app.utils.auth.jwt.decode")
+    def test_only_an_active_session_status_is_accepted(
+        self, mock_decode, mock_jwks_prop, monkeypatch, status, accepted
+    ):
+        """A pending session still owes Clerk a task (MFA setup, password reset)."""
+        monkeypatch.setattr(settings.cors, "ALLOWED_ORIGINS", ["http://localhost:3000"])
+        verifier = ClerkJWTVerifier()
+        mock_decode.return_value = {
+            "sub": "user_123",
+            "azp": "http://localhost:3000",
+            "sts": status,
+            "exp": 9999999999,
+        }
+
+        assert (verifier.verify_token("valid.jwt.token") is not None) is accepted
+
     @patch.object(ClerkJWTVerifier, "jwks_client", new_callable=lambda: property(lambda self: MagicMock()))
     @patch("app.utils.auth.jwt.decode")
     def test_matching_oauth_client_id_returns_payload(self, mock_decode, mock_jwks_prop, monkeypatch):

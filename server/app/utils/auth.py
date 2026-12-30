@@ -76,6 +76,13 @@ class ClerkJWTVerifier:
                 logger.warning("token_party_not_allowed", azp=azp, client_id=client_id)
                 return None
 
+            # A pending session still owes Clerk a task (MFA setup, password reset)
+            # and counts as signed out. OAuth access tokens carry no sts.
+            session_status = payload.get("sts", "active")
+            if session_status != "active":
+                logger.warning("token_session_not_active", user_id=payload["sub"], session_status=session_status)
+                return None
+
             logger.debug("token_verified", user_id=payload["sub"])
             return payload
 
