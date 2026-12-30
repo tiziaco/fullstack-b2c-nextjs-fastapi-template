@@ -15,13 +15,14 @@ export const SendChatMessageParams = zod.object({
   conversation_id: zod.string(),
 })
 
+export const sendChatMessageBodyMessageMin = 1
 export const sendChatMessageBodyMessageMax = 3000
 
 export const SendChatMessageBody = zod
   .object({
     message: zod
       .string()
-      .min(1)
+      .min(sendChatMessageBodyMessageMin)
       .max(sendChatMessageBodyMessageMax)
       .describe("The user's message content"),
   })
@@ -29,6 +30,7 @@ export const SendChatMessageBody = zod
     "Request model for chat endpoint.\n\nAttributes:\n    message: The user's message to send.",
   )
 
+export const sendChatMessageResponseMessageContentMin = 1
 export const sendChatMessageResponseMessageContentMax = 3000
 
 export const SendChatMessageResponse = zod
@@ -37,7 +39,7 @@ export const SendChatMessageResponse = zod
       .object({
         content: zod
           .string()
-          .min(1)
+          .min(sendChatMessageResponseMessageContentMin)
           .max(sendChatMessageResponseMessageContentMax)
           .describe("The content of the message"),
         role: zod
@@ -68,6 +70,7 @@ export const ListChatMessagesParams = zod.object({
   conversation_id: zod.string(),
 })
 
+export const listChatMessagesResponseMessagesItemContentMin = 1
 export const listChatMessagesResponseMessagesItemContentMax = 3000
 
 export const ListChatMessagesResponse = zod
@@ -78,7 +81,7 @@ export const ListChatMessagesResponse = zod
           .object({
             content: zod
               .string()
-              .min(1)
+              .min(listChatMessagesResponseMessagesItemContentMin)
               .max(listChatMessagesResponseMessagesItemContentMax)
               .describe("The content of the message"),
             role: zod

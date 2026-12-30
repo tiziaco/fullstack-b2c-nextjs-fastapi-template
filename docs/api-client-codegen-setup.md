@@ -233,7 +233,7 @@ long as it is consistent and, ideally, enforced by the test in the next section.
   `["chatbot", "streaming"]` in the emitted schema, not `["streaming"]` alone. That is
   harmless for the exclusion above: orval's tag filter is membership-based
   (`operation.tags.some(tag => filterTags.some(...))`, verified against `@orval/core`
-  8.27.0's `input-filters.ts`), so an operation carrying the excluded tag anywhere in its
+  8.57.0's `input-filters.ts`), so an operation carrying the excluded tag anywhere in its
   tag list is dropped regardless of what else it is tagged with. Worth stating
   explicitly — a reader who notices the merge and doesn't know this will assume the
   exclusion is broken and go looking for a bug that isn't there.
@@ -297,8 +297,8 @@ the 2xx response's JSON **schema is non-empty**
   },
   "devDependencies": {
     "@types/react": "^19.2.14",
-    "orval": "8.27.0",
-    "prettier": "3.9.6",
+    "orval": "8.57.0",
+    "prettier": "3.10.3",
     "typescript": "^5.9.3"
   }
 }
@@ -319,7 +319,7 @@ Notes:
   `pnpm install` bump orval and silently rewrite hundreds of tracked files with no
   commit message explaining why. `prettier` needs the same treatment, since its
   formatting is baked into that committed output. This guide's snippets were last
-  verified against orval `8.27.0` specifically — the option names referenced throughout
+  verified against orval `8.57.0` specifically — the option names referenced throughout
   (`formatter`, `override.fetch.includeHttpResponseReturnType`, the mutator-detection
   rule in §6.1) are 8.x. orval 7.x used different option names; if you are starting from
   a 7.x install, check the changelog before copying these snippets verbatim.
@@ -1132,7 +1132,7 @@ true` on the react-query target, reading them as "generate both a query hook and
 mutation hook for every operation." **They are not that.** They are global forces that
 override orval's per-verb default, and orval then breaks the resulting tie by demoting
 whichever kind lost — `if (GET && isMutation) isQuery = false`, and the converse for
-non-GET (verified against `@orval/query` 8.27.0's resolution logic). Set both to `true`
+non-GET (verified against `@orval/query` 8.57.0's resolution logic). Set both to `true`
 and the tie breaks the *same* way regardless of verb, which inverts every operation:
 every `GET` becomes a mutation, and every non-GET becomes a query.
 

@@ -68,7 +68,12 @@ export const useGetRootHook = (): ((
 }
 
 export const getGetRootQueryKey = () => {
-  return [`/`] as const
+  const queryKey = [`/`] as const
+  return queryKey as DataTag<
+    typeof queryKey,
+    Awaited<ReturnType<ReturnType<typeof useGetRootHook>>>,
+    ErrorType<unknown>
+  >
 }
 
 export const useGetRootQueryOptions = <
@@ -98,7 +103,13 @@ export const useGetRootQueryOptions = <
     Awaited<ReturnType<ReturnType<typeof useGetRootHook>>>,
     TError,
     TData
-  > & { queryKey: DataTag<QueryKey, TData, TError> }
+  > & {
+    queryKey: DataTag<
+      QueryKey,
+      Awaited<ReturnType<ReturnType<typeof useGetRootHook>>>,
+      TError
+    >
+  }
 }
 
 export type GetRootQueryResult = NonNullable<
@@ -106,6 +117,10 @@ export type GetRootQueryResult = NonNullable<
 >
 export type GetRootQueryError = ErrorType<unknown>
 
+/**
+ * Retrieve basic API metadata including version, environment, and documentation URLs.
+ * @summary Get API information
+ */
 export function useGetRoot<
   TData = Awaited<ReturnType<ReturnType<typeof useGetRootHook>>>,
   TError = ErrorType<unknown>,
@@ -130,8 +145,16 @@ export function useGetRoot<
   },
   queryClient?: QueryClient,
 ): DefinedUseQueryResult<TData, TError> & {
-  queryKey: DataTag<QueryKey, TData, TError>
+  queryKey: DataTag<
+    QueryKey,
+    Awaited<ReturnType<ReturnType<typeof useGetRootHook>>>,
+    TError
+  >
 }
+/**
+ * Retrieve basic API metadata including version, environment, and documentation URLs.
+ * @summary Get API information
+ */
 export function useGetRoot<
   TData = Awaited<ReturnType<ReturnType<typeof useGetRootHook>>>,
   TError = ErrorType<unknown>,
@@ -156,30 +179,16 @@ export function useGetRoot<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & {
-  queryKey: DataTag<QueryKey, TData, TError>
-}
-export function useGetRoot<
-  TData = Awaited<ReturnType<ReturnType<typeof useGetRootHook>>>,
-  TError = ErrorType<unknown>,
->(
-  options?: {
-    query?: Partial<
-      UseQueryOptions<
-        Awaited<ReturnType<ReturnType<typeof useGetRootHook>>>,
-        TError,
-        TData
-      >
-    >
-    request?: SecondParameter<ReturnType<typeof useApiFetch>>
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & {
-  queryKey: DataTag<QueryKey, TData, TError>
+  queryKey: DataTag<
+    QueryKey,
+    Awaited<ReturnType<ReturnType<typeof useGetRootHook>>>,
+    TError
+  >
 }
 /**
+ * Retrieve basic API metadata including version, environment, and documentation URLs.
  * @summary Get API information
  */
-
 export function useGetRoot<
   TData = Awaited<ReturnType<ReturnType<typeof useGetRootHook>>>,
   TError = ErrorType<unknown>,
@@ -196,14 +205,50 @@ export function useGetRoot<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & {
-  queryKey: DataTag<QueryKey, TData, TError>
+  queryKey: DataTag<
+    QueryKey,
+    Awaited<ReturnType<ReturnType<typeof useGetRootHook>>>,
+    TError
+  >
+}
+/**
+ * Retrieve basic API metadata including version, environment, and documentation URLs.
+ * @summary Get API information
+ */
+export function useGetRoot<
+  TData = Awaited<ReturnType<ReturnType<typeof useGetRootHook>>>,
+  TError = ErrorType<unknown>,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<ReturnType<typeof useGetRootHook>>>,
+        TError,
+        TData
+      >
+    >
+    request?: SecondParameter<ReturnType<typeof useApiFetch>>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<
+    QueryKey,
+    Awaited<ReturnType<ReturnType<typeof useGetRootHook>>>,
+    TError
+  >
 } {
   const queryOptions = useGetRootQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<
     TData,
     TError
-  > & { queryKey: DataTag<QueryKey, TData, TError> }
+  > & {
+    queryKey: DataTag<
+      QueryKey,
+      Awaited<ReturnType<ReturnType<typeof useGetRootHook>>>,
+      TError
+    >
+  }
 
   return withQueryKey(query, queryOptions.queryKey)
 }
@@ -229,7 +274,12 @@ export const useGetHealthHook = (): ((
 }
 
 export const getGetHealthQueryKey = () => {
-  return [`/health`] as const
+  const queryKey = [`/health`] as const
+  return queryKey as DataTag<
+    typeof queryKey,
+    Awaited<ReturnType<ReturnType<typeof useGetHealthHook>>>,
+    ErrorType<HealthResponse>
+  >
 }
 
 export const useGetHealthQueryOptions = <
@@ -259,7 +309,13 @@ export const useGetHealthQueryOptions = <
     Awaited<ReturnType<ReturnType<typeof useGetHealthHook>>>,
     TError,
     TData
-  > & { queryKey: DataTag<QueryKey, TData, TError> }
+  > & {
+    queryKey: DataTag<
+      QueryKey,
+      Awaited<ReturnType<ReturnType<typeof useGetHealthHook>>>,
+      TError
+    >
+  }
 }
 
 export type GetHealthQueryResult = NonNullable<
@@ -267,6 +323,10 @@ export type GetHealthQueryResult = NonNullable<
 >
 export type GetHealthQueryError = ErrorType<HealthResponse>
 
+/**
+ * Minimal public health check endpoint for container orchestration and load balancers. Returns basic status without sensitive details.
+ * @summary Check API health status
+ */
 export function useGetHealth<
   TData = Awaited<ReturnType<ReturnType<typeof useGetHealthHook>>>,
   TError = ErrorType<HealthResponse>,
@@ -291,8 +351,16 @@ export function useGetHealth<
   },
   queryClient?: QueryClient,
 ): DefinedUseQueryResult<TData, TError> & {
-  queryKey: DataTag<QueryKey, TData, TError>
+  queryKey: DataTag<
+    QueryKey,
+    Awaited<ReturnType<ReturnType<typeof useGetHealthHook>>>,
+    TError
+  >
 }
+/**
+ * Minimal public health check endpoint for container orchestration and load balancers. Returns basic status without sensitive details.
+ * @summary Check API health status
+ */
 export function useGetHealth<
   TData = Awaited<ReturnType<ReturnType<typeof useGetHealthHook>>>,
   TError = ErrorType<HealthResponse>,
@@ -317,30 +385,16 @@ export function useGetHealth<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & {
-  queryKey: DataTag<QueryKey, TData, TError>
-}
-export function useGetHealth<
-  TData = Awaited<ReturnType<ReturnType<typeof useGetHealthHook>>>,
-  TError = ErrorType<HealthResponse>,
->(
-  options?: {
-    query?: Partial<
-      UseQueryOptions<
-        Awaited<ReturnType<ReturnType<typeof useGetHealthHook>>>,
-        TError,
-        TData
-      >
-    >
-    request?: SecondParameter<ReturnType<typeof useApiFetch>>
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & {
-  queryKey: DataTag<QueryKey, TData, TError>
+  queryKey: DataTag<
+    QueryKey,
+    Awaited<ReturnType<ReturnType<typeof useGetHealthHook>>>,
+    TError
+  >
 }
 /**
+ * Minimal public health check endpoint for container orchestration and load balancers. Returns basic status without sensitive details.
  * @summary Check API health status
  */
-
 export function useGetHealth<
   TData = Awaited<ReturnType<ReturnType<typeof useGetHealthHook>>>,
   TError = ErrorType<HealthResponse>,
@@ -357,14 +411,50 @@ export function useGetHealth<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & {
-  queryKey: DataTag<QueryKey, TData, TError>
+  queryKey: DataTag<
+    QueryKey,
+    Awaited<ReturnType<ReturnType<typeof useGetHealthHook>>>,
+    TError
+  >
+}
+/**
+ * Minimal public health check endpoint for container orchestration and load balancers. Returns basic status without sensitive details.
+ * @summary Check API health status
+ */
+export function useGetHealth<
+  TData = Awaited<ReturnType<ReturnType<typeof useGetHealthHook>>>,
+  TError = ErrorType<HealthResponse>,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<ReturnType<typeof useGetHealthHook>>>,
+        TError,
+        TData
+      >
+    >
+    request?: SecondParameter<ReturnType<typeof useApiFetch>>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<
+    QueryKey,
+    Awaited<ReturnType<ReturnType<typeof useGetHealthHook>>>,
+    TError
+  >
 } {
   const queryOptions = useGetHealthQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<
     TData,
     TError
-  > & { queryKey: DataTag<QueryKey, TData, TError> }
+  > & {
+    queryKey: DataTag<
+      QueryKey,
+      Awaited<ReturnType<ReturnType<typeof useGetHealthHook>>>,
+      TError
+    >
+  }
 
   return withQueryKey(query, queryOptions.queryKey)
 }
@@ -390,7 +480,12 @@ export const useGetReadinessHook = (): ((
 }
 
 export const getGetReadinessQueryKey = () => {
-  return [`/ready`] as const
+  const queryKey = [`/ready`] as const
+  return queryKey as DataTag<
+    typeof queryKey,
+    Awaited<ReturnType<ReturnType<typeof useGetReadinessHook>>>,
+    ErrorType<ReadinessResponse>
+  >
 }
 
 export const useGetReadinessQueryOptions = <
@@ -420,7 +515,13 @@ export const useGetReadinessQueryOptions = <
     Awaited<ReturnType<ReturnType<typeof useGetReadinessHook>>>,
     TError,
     TData
-  > & { queryKey: DataTag<QueryKey, TData, TError> }
+  > & {
+    queryKey: DataTag<
+      QueryKey,
+      Awaited<ReturnType<ReturnType<typeof useGetReadinessHook>>>,
+      TError
+    >
+  }
 }
 
 export type GetReadinessQueryResult = NonNullable<
@@ -428,6 +529,10 @@ export type GetReadinessQueryResult = NonNullable<
 >
 export type GetReadinessQueryError = ErrorType<ReadinessResponse>
 
+/**
+ * Detailed readiness check with component-level health information. Requires authentication. Use this endpoint for monitoring dashboards and operational visibility.
+ * @summary Get detailed readiness status
+ */
 export function useGetReadiness<
   TData = Awaited<ReturnType<ReturnType<typeof useGetReadinessHook>>>,
   TError = ErrorType<ReadinessResponse>,
@@ -452,8 +557,16 @@ export function useGetReadiness<
   },
   queryClient?: QueryClient,
 ): DefinedUseQueryResult<TData, TError> & {
-  queryKey: DataTag<QueryKey, TData, TError>
+  queryKey: DataTag<
+    QueryKey,
+    Awaited<ReturnType<ReturnType<typeof useGetReadinessHook>>>,
+    TError
+  >
 }
+/**
+ * Detailed readiness check with component-level health information. Requires authentication. Use this endpoint for monitoring dashboards and operational visibility.
+ * @summary Get detailed readiness status
+ */
 export function useGetReadiness<
   TData = Awaited<ReturnType<ReturnType<typeof useGetReadinessHook>>>,
   TError = ErrorType<ReadinessResponse>,
@@ -478,30 +591,16 @@ export function useGetReadiness<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & {
-  queryKey: DataTag<QueryKey, TData, TError>
-}
-export function useGetReadiness<
-  TData = Awaited<ReturnType<ReturnType<typeof useGetReadinessHook>>>,
-  TError = ErrorType<ReadinessResponse>,
->(
-  options?: {
-    query?: Partial<
-      UseQueryOptions<
-        Awaited<ReturnType<ReturnType<typeof useGetReadinessHook>>>,
-        TError,
-        TData
-      >
-    >
-    request?: SecondParameter<ReturnType<typeof useApiFetch>>
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & {
-  queryKey: DataTag<QueryKey, TData, TError>
+  queryKey: DataTag<
+    QueryKey,
+    Awaited<ReturnType<ReturnType<typeof useGetReadinessHook>>>,
+    TError
+  >
 }
 /**
+ * Detailed readiness check with component-level health information. Requires authentication. Use this endpoint for monitoring dashboards and operational visibility.
  * @summary Get detailed readiness status
  */
-
 export function useGetReadiness<
   TData = Awaited<ReturnType<ReturnType<typeof useGetReadinessHook>>>,
   TError = ErrorType<ReadinessResponse>,
@@ -518,14 +617,50 @@ export function useGetReadiness<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & {
-  queryKey: DataTag<QueryKey, TData, TError>
+  queryKey: DataTag<
+    QueryKey,
+    Awaited<ReturnType<ReturnType<typeof useGetReadinessHook>>>,
+    TError
+  >
+}
+/**
+ * Detailed readiness check with component-level health information. Requires authentication. Use this endpoint for monitoring dashboards and operational visibility.
+ * @summary Get detailed readiness status
+ */
+export function useGetReadiness<
+  TData = Awaited<ReturnType<ReturnType<typeof useGetReadinessHook>>>,
+  TError = ErrorType<ReadinessResponse>,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<ReturnType<typeof useGetReadinessHook>>>,
+        TError,
+        TData
+      >
+    >
+    request?: SecondParameter<ReturnType<typeof useApiFetch>>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<
+    QueryKey,
+    Awaited<ReturnType<ReturnType<typeof useGetReadinessHook>>>,
+    TError
+  >
 } {
   const queryOptions = useGetReadinessQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<
     TData,
     TError
-  > & { queryKey: DataTag<QueryKey, TData, TError> }
+  > & {
+    queryKey: DataTag<
+      QueryKey,
+      Awaited<ReturnType<ReturnType<typeof useGetReadinessHook>>>,
+      TError
+    >
+  }
 
   return withQueryKey(query, queryOptions.queryKey)
 }

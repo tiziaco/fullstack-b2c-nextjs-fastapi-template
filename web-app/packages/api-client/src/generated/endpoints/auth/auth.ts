@@ -113,6 +113,7 @@ export type DeleteMeMutationResult = NonNullable<
 export type DeleteMeMutationError = ErrorType<unknown>
 
 /**
+ * Permanently delete the authenticated user's account and all associated data. This action cannot be undone.
  * @summary Delete current user account (GDPR)
  */
 export const useDeleteMe = <TError = ErrorType<unknown>, TContext = unknown>(
@@ -155,7 +156,12 @@ export const useGetMeHook = (): ((
 }
 
 export const getGetMeQueryKey = () => {
-  return [`/api/v1/auth/me`] as const
+  const queryKey = [`/api/v1/auth/me`] as const
+  return queryKey as DataTag<
+    typeof queryKey,
+    Awaited<ReturnType<ReturnType<typeof useGetMeHook>>>,
+    ErrorType<unknown>
+  >
 }
 
 export const useGetMeQueryOptions = <
@@ -185,7 +191,13 @@ export const useGetMeQueryOptions = <
     Awaited<ReturnType<ReturnType<typeof useGetMeHook>>>,
     TError,
     TData
-  > & { queryKey: DataTag<QueryKey, TData, TError> }
+  > & {
+    queryKey: DataTag<
+      QueryKey,
+      Awaited<ReturnType<ReturnType<typeof useGetMeHook>>>,
+      TError
+    >
+  }
 }
 
 export type GetMeQueryResult = NonNullable<
@@ -193,6 +205,10 @@ export type GetMeQueryResult = NonNullable<
 >
 export type GetMeQueryError = ErrorType<unknown>
 
+/**
+ * Retrieve the authenticated user's profile information. Creates the user in the database on first access (JIT provisioning).
+ * @summary Get current user profile
+ */
 export function useGetMe<
   TData = Awaited<ReturnType<ReturnType<typeof useGetMeHook>>>,
   TError = ErrorType<unknown>,
@@ -217,8 +233,16 @@ export function useGetMe<
   },
   queryClient?: QueryClient,
 ): DefinedUseQueryResult<TData, TError> & {
-  queryKey: DataTag<QueryKey, TData, TError>
+  queryKey: DataTag<
+    QueryKey,
+    Awaited<ReturnType<ReturnType<typeof useGetMeHook>>>,
+    TError
+  >
 }
+/**
+ * Retrieve the authenticated user's profile information. Creates the user in the database on first access (JIT provisioning).
+ * @summary Get current user profile
+ */
 export function useGetMe<
   TData = Awaited<ReturnType<ReturnType<typeof useGetMeHook>>>,
   TError = ErrorType<unknown>,
@@ -243,30 +267,16 @@ export function useGetMe<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & {
-  queryKey: DataTag<QueryKey, TData, TError>
-}
-export function useGetMe<
-  TData = Awaited<ReturnType<ReturnType<typeof useGetMeHook>>>,
-  TError = ErrorType<unknown>,
->(
-  options?: {
-    query?: Partial<
-      UseQueryOptions<
-        Awaited<ReturnType<ReturnType<typeof useGetMeHook>>>,
-        TError,
-        TData
-      >
-    >
-    request?: SecondParameter<ReturnType<typeof useApiFetch>>
-  },
-  queryClient?: QueryClient,
-): UseQueryResult<TData, TError> & {
-  queryKey: DataTag<QueryKey, TData, TError>
+  queryKey: DataTag<
+    QueryKey,
+    Awaited<ReturnType<ReturnType<typeof useGetMeHook>>>,
+    TError
+  >
 }
 /**
+ * Retrieve the authenticated user's profile information. Creates the user in the database on first access (JIT provisioning).
  * @summary Get current user profile
  */
-
 export function useGetMe<
   TData = Awaited<ReturnType<ReturnType<typeof useGetMeHook>>>,
   TError = ErrorType<unknown>,
@@ -283,14 +293,50 @@ export function useGetMe<
   },
   queryClient?: QueryClient,
 ): UseQueryResult<TData, TError> & {
-  queryKey: DataTag<QueryKey, TData, TError>
+  queryKey: DataTag<
+    QueryKey,
+    Awaited<ReturnType<ReturnType<typeof useGetMeHook>>>,
+    TError
+  >
+}
+/**
+ * Retrieve the authenticated user's profile information. Creates the user in the database on first access (JIT provisioning).
+ * @summary Get current user profile
+ */
+export function useGetMe<
+  TData = Awaited<ReturnType<ReturnType<typeof useGetMeHook>>>,
+  TError = ErrorType<unknown>,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<ReturnType<typeof useGetMeHook>>>,
+        TError,
+        TData
+      >
+    >
+    request?: SecondParameter<ReturnType<typeof useApiFetch>>
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<
+    QueryKey,
+    Awaited<ReturnType<ReturnType<typeof useGetMeHook>>>,
+    TError
+  >
 } {
   const queryOptions = useGetMeQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as UseQueryResult<
     TData,
     TError
-  > & { queryKey: DataTag<QueryKey, TData, TError> }
+  > & {
+    queryKey: DataTag<
+      QueryKey,
+      Awaited<ReturnType<ReturnType<typeof useGetMeHook>>>,
+      TError
+    >
+  }
 
   return withQueryKey(query, queryOptions.queryKey)
 }
