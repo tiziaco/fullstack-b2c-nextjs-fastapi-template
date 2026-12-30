@@ -71,7 +71,7 @@ Rules:
 - `db: DbSession` and `user: CurrentUser` come after path/body params
 - Use `model_validate(orm_object)` to convert ORM models (requires `model_config = {"from_attributes": True}` on the schema)
 - Deletes: `status_code=204`, return type `-> None`, no response body
-- Apply `@limiter.limit(...)` on every route
+- Apply `@limiter.limit(...)` on every route except webhook receivers (see `references/webhooks.md`)
 
 ## Input validation (fail fast)
 

@@ -150,7 +150,8 @@ The Stripe SDK call is synchronous, so it runs in `asyncio.to_thread()` to keep 
 - All methods (service and repository) are `@staticmethod` and `async` — no state on either class
 - Parameter order: `db` first, then `user_id`, then domain params/data
 - `flush()` + `refresh()` after writes — never `commit()` (the `get_db_session` dependency commits)
-- Soft-delete: set `deleted_at = datetime.now(timezone.utc)`, never issue a `DELETE`
+- Soft-delete: set `deleted_at = datetime.now(timezone.utc)`, never issue a `DELETE`. Personal data is anonymized
+  instead (see **GDPR** in `server/CLAUDE.md`)
 - Soft-delete queries always filter `deleted_at.is_(None)`
 - PATCH updates use `model_dump(exclude_unset=True)` — only write fields the caller actually sent
 - Log significant mutations with structured key=value pairs (`logger.info`, `logger.warning`)

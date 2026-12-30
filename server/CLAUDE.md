@@ -152,7 +152,7 @@ logger.error("something failed")  # use .exception() to preserve tracebacks
 
 ## Exception Handling
 
-Services raise domain exceptions; the centralized handler translates them to HTTP. **Never** raise `HTTPException` from services. **Never** add try/except in route handlers.
+Services raise domain exceptions; the centralized handler translates them to HTTP. **Never** raise `HTTPException` from services. **Never** add try/except in route handlers — except inside a streaming generator (`chat_stream`), where the response has already started and the centralized handler can no longer change it.
 
 ```python
 # In a service
@@ -335,4 +335,4 @@ must come before 5: anonymizing destroys the identifiers they are keyed by.
 Rules:
 - Never use `SoftDeleteMixin` on `User` — it leaves PII in the DB
 - New models with PII must implement `AnonymizableMixin` and an `anonymize_*()` method
-- Always call `delete_conversation_checkpoints()` before soft-deleting a conversation
+- Deleting a conversation always clears its checkpoints (`delete_conversation_checkpoints()`) in the same operation; when erasing a user, that must happen before `anonymize_user()`

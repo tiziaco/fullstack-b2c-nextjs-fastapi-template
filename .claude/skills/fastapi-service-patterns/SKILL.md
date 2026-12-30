@@ -33,13 +33,17 @@ This project has consistent patterns across services, exceptions, and API routes
   also a stateless class + `@staticmethod async` methods + module-level singleton
 - A service can orchestrate more than one repository and/or external client wrapper — that's its job
 - Never return `None` from a service — raise a domain exception instead
+- `ConversationService` does not follow these yet: it queries the DB itself and `get_conversation()` can return
+  `None`. Copy `app/services/user/` for the service/repository split, not `app/services/conversation/`
 - Every domain has its own `exceptions.py`; always inherit from a category class
 - `raise ... from e` on every external error to preserve the traceback
 - `flush()` + `refresh()` after DB writes — never `commit()` (the session dep handles that)
 - Rate-limited routes take a parameter named `request: Request` (slowapi finds it by name, not position)
-- `@limiter.limit(...)` on every route
+- `@limiter.limit(...)` on every route except webhook receivers, where a `429` provokes retries. `getMe` and `adminPing`
+  currently have none; don't copy them for a new route
 - Structured logging: `logger.info("snake_case_event", key=value)` — never f-strings
-- Soft-delete only: set `deleted_at`, never `DELETE` from the table
+- Soft-delete by default: set `deleted_at`, never `DELETE` from the table. Personal data is the exception: soft-delete
+  leaves it in place, so models holding PII use `AnonymizableMixin` (see **GDPR** in `server/CLAUDE.md`)
 
 ## File layout for a new domain
 
