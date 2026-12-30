@@ -10,8 +10,7 @@ app/integrations/clerk/webhooks/
 ├── exceptions.py      # ingestion errors (401/413), separate from the client's
 ├── dispatcher.py      # event type -> handler registry
 └── handlers/          # translate each event into domain calls
-    ├── user.py
-    └── membership.py
+    └── user.py
 ```
 
 Four stages, in order: **verify → parse → dispatch → handle**. Each stage's output is the next one's only input, so

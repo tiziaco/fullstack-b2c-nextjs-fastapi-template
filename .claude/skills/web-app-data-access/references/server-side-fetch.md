@@ -31,9 +31,9 @@ Server-side code running **inside the web container** resolves `localhost:8100` 
 itself, not to the API. The request fails with a connection error that looks nothing like a config
 problem.
 
-Container-internal traffic must address the service by its Compose name (`http://server:8000`). If a
-server-side call needs to work under `make docker-run`, it needs its own variable — an unprefixed
-`API_INTERNAL_URL`, not the `NEXT_PUBLIC_` one — and a matching entry in `docker-compose.dev.yml`.
+Container-internal traffic must address the service by its Compose name. `API_INTERNAL_URL` exists for
+this: both Compose files set it on the `web` service, defaulting to `http://server:8000`. It is
+unset on the native path, hence the fallback in the example below.
 
 This does not bite on the native path (`Dev: All`), where the API really is on `localhost:8100`.
 That asymmetry is what makes it easy to ship broken.
@@ -44,7 +44,7 @@ container.
 ## Shape
 
 Put the helper next to the route that uses it — `apps/web/src/app/(dashboard)/<route>/data.ts`. Do
-**not** start `apps/web/src/lib/api/`; the root guide forbids that directory, and the reason is that
+**not** start `apps/web/src/lib/api/`; `web-app/CLAUDE.md` forbids that directory, and the reason is that
 it becomes a second, hand-maintained API layer competing with the generated one.
 
 ```ts
@@ -68,7 +68,6 @@ export async function getSomething(): Promise<SomeResponse> {
 
   const response = await fetch(`${baseUrl()}/api/v1/something`, {
     headers: token ? { Authorization: `Bearer ${token}` } : {},
-    next: { revalidate: 300, tags: ["something"] },
   })
 
   if (!response.ok) {
@@ -103,13 +102,17 @@ If you add an `error.tsx` for this, keep its mapping consistent with `toastForEr
 
 ## Caching
 
-This is the one real advantage of the server path, and the reason to take it when you do:
-`next: { revalidate, tags }` gives the App Router cache, which TanStack Query cannot — the response
-is shared across users and survives navigation.
+`next: { revalidate, tags }` gives the App Router cache, which is shared across users and survives
+navigation. That is the one real advantage of the server path, but **only for a route called without
+a token.** Next includes the `Authorization` header in the cache key, so an authenticated response is
+never shared between users, and because Clerk session tokens are short-lived the entry is soon
+unreachable even for the same user. That is why the example above sets no `next` option.
 
-Pair it with `revalidateTag("<tag>")` in the Server Action or route handler that mutates the same
-resource. A `revalidate` with no invalidation path is a cache you cannot correct.
+For a public route, drop the `Authorization` header and pair the cache with an invalidation:
+`updateTag("<tag>")` in the Server Action that mutates the resource, or `revalidateTag("<tag>", "max")`
+in a route handler (Next 16 requires the second argument). A `revalidate` with no invalidation path is
+a cache you cannot correct.
 
-Do not cache a per-user response. It is keyed by URL, not by token — one user's data would be served
-to another. Per-user data belongs on the client path, where `useApiFetch` scopes it to the live
-session.
+Do not cache a per-user response, including through `unstable_cache` or `"use cache"`, whose keys do
+not contain the token unless you put the user in them. Per-user data belongs on the client path, where
+`useApiFetch` scopes it to the live session.

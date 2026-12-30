@@ -5,7 +5,7 @@
 Use the project's type aliases to keep endpoint signatures clean:
 
 ```python
-from app.api.dependencies.auth import CurrentUser
+from app.api.dependencies.authentication import CurrentUser
 from app.api.dependencies.database import DbSession
 ```
 
@@ -16,10 +16,10 @@ from app.api.dependencies.database import DbSession
 
 router = APIRouter(prefix="/payments", tags=["payments"])
 
-@router.post("", response_model=PaymentResponse, status_code=201)
+@router.post("", operation_id="createPayment", response_model=PaymentResponse, status_code=201)
 @limiter.limit("10/minute")
 async def create_payment(
-    request: Request,       # Always first — required by the rate limiter
+    request: Request,       # Required by the rate limiter, by this name
     body: PaymentCreate,
     db: DbSession,
     user: CurrentUser,
@@ -28,7 +28,7 @@ async def create_payment(
     return PaymentResponse.model_validate(payment)
 
 
-@router.get("/{payment_id}", response_model=PaymentResponse)
+@router.get("/{payment_id}", operation_id="getPayment", response_model=PaymentResponse)
 @limiter.limit("120/minute")
 async def get_payment(
     request: Request,
@@ -40,7 +40,7 @@ async def get_payment(
     return PaymentResponse.model_validate(payment)
 
 
-@router.patch("/{payment_id}", response_model=PaymentResponse)
+@router.patch("/{payment_id}", operation_id="updatePayment", response_model=PaymentResponse)
 @limiter.limit("60/minute")
 async def update_payment(
     request: Request,
@@ -53,7 +53,7 @@ async def update_payment(
     return PaymentResponse.model_validate(payment)
 
 
-@router.delete("/{payment_id}", status_code=204)
+@router.delete("/{payment_id}", operation_id="deletePayment", status_code=204)
 @limiter.limit("60/minute")
 async def delete_payment(
     request: Request,
@@ -65,7 +65,9 @@ async def delete_payment(
 ```
 
 Rules:
-- `request: Request` is always first
+- Every route declares a unique camelCase `operation_id` — it becomes the frontend hook name, and
+  `tests/unit/api/test_openapi_contract.py` fails without it (see **API Contract** in `server/CLAUDE.md`)
+- Rate-limited routes take a parameter named `request: Request` — slowapi finds it by name, not position
 - `db: DbSession` and `user: CurrentUser` come after path/body params
 - Use `model_validate(orm_object)` to convert ORM models (requires `model_config = {"from_attributes": True}` on the schema)
 - Deletes: `status_code=204`, return type `-> None`, no response body
@@ -97,7 +99,7 @@ class PaymentListResponse(BaseModel):
     offset: int
     limit: int
 
-@router.get("", response_model=PaymentListResponse)
+@router.get("", operation_id="listPayments", response_model=PaymentListResponse)
 @limiter.limit("120/minute")
 async def list_payments(
     request: Request,
@@ -139,7 +141,7 @@ class BatchDeleteResponse(BaseModel):
     deleted: int
 
 # Declared before /{payment_id}
-@router.delete("/batch", response_model=BatchDeleteResponse)
+@router.delete("/batch", operation_id="batchDeletePayments", response_model=BatchDeleteResponse)
 @limiter.limit("30/minute")
 async def batch_delete_payments(
     request: Request,

@@ -5,6 +5,7 @@ Exceptions follow a three-level hierarchy: base → category → domain-specific
 ```
 ServiceError (base, 500)
 ├── AuthenticationError (401)
+├── AuthorizationError (403)
 ├── NotFoundError (404)
 ├── ConflictError (409)
 ├── ValidationError (422)

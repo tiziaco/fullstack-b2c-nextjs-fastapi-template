@@ -36,7 +36,7 @@ This project has consistent patterns across services, exceptions, and API routes
 - Every domain has its own `exceptions.py`; always inherit from a category class
 - `raise ... from e` on every external error to preserve the traceback
 - `flush()` + `refresh()` after DB writes — never `commit()` (the session dep handles that)
-- `request: Request` is always the first route param (required by the rate limiter)
+- Rate-limited routes take a parameter named `request: Request` (slowapi finds it by name, not position)
 - `@limiter.limit(...)` on every route
 - Structured logging: `logger.info("snake_case_event", key=value)` — never f-strings
 - Soft-delete only: set `deleted_at`, never `DELETE` from the table

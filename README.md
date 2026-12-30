@@ -38,7 +38,7 @@ ripping out first.
 | Layer | Technology |
 |---|---|
 | Framework | [Next.js 16](https://nextjs.org/) + React 19 |
-| Language | TypeScript 5 |
+| Language | TypeScript 6 |
 | Styling | Tailwind CSS v4 |
 | UI Components | shadcn/ui + Base UI + Lucide React |
 | Auth | [Clerk](https://clerk.com/) (`@clerk/nextjs`) |

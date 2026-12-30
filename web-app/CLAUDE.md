@@ -116,9 +116,12 @@ Invoke these skills before starting the relevant task:
 | Designing or building any UI — layouts, components, pages, visual hierarchy | `/frontend-design` |
 | Deciding where/how to fetch data from the API | `/web-app-data-access` |
 | Writing, running or debugging any test | `/web-app-testing` |
-| Building or refactoring React components | `/react` |
 | Adding auth, handling user input, or touching security-sensitive code | `/security-review` |
-| Performance optimization — bundle size, rendering, caching | `/vercel-react-best-practices` |
+| Building or refactoring React components; performance — bundle size, rendering, caching | `/vercel-react-best-practices` |
+
+The `clerk*` skills are Clerk's generic, vendored guidance. Where they differ from this
+repo, this repo wins: webhooks are received by FastAPI (`server/app/integrations/clerk/webhooks/`),
+not a Next.js route; there are no organizations; components use `useAppAuth()`.
 
 ---
 
@@ -128,7 +131,7 @@ This project uses **Next.js 16** — APIs and conventions may differ from traini
 Before writing any Next.js-specific code, read the relevant guide in:
 
 ```
-node_modules/next/dist/docs/
+apps/web/node_modules/next/dist/docs/
 ```
 
 Heed deprecation notices. Do not assume patterns from older versions apply.
@@ -140,7 +143,7 @@ Heed deprecation notices. Do not assume patterns from older versions apply.
 | Layer | Technology |
 |-------|------------|
 | Framework | Next.js 16 + React 19, App Router |
-| Language | TypeScript 5 (strict) |
+| Language | TypeScript 6 (strict) |
 | Styling | Tailwind CSS v4 |
 | UI Components | shadcn/ui + **Base UI** (`@base-ui/react`) + Lucide React |
 | Auth | Clerk (`@clerk/nextjs`) |
@@ -230,9 +233,9 @@ const { user, role, isLoaded } = useAppAuth()
 if (role === Role.ADMIN) { ... }
 ```
 
-**No `<Protect role="...">` here.** That prop is Clerk's gate for *organization* roles
-(`org:admin`, prefixed), and this template has no organizations — the role is a plain
-custom session claim, which `<Protect>`'s `role`/`permission` props do not read. Gate on
+**No `<Show when={{ role: "..." }}>` here.** That condition checks Clerk's *organization*
+role (`org:admin`, prefixed), and this template has no organizations — the role is a plain
+custom session claim, which `<Show>`'s `role`/`permission` conditions do not read. Gate on
 it explicitly instead: `useAppAuth()` client-side (above), or `sessionClaims.role` read
 server-side / in middleware and passed through `getUserRole()` from `@app/auth`.
 
@@ -311,8 +314,8 @@ toast.error(String(error.body))
 - Using wrong skeleton colors inside sidebars
 - Forgetting `"use client"` on components with hooks or event handlers
 - Setting `CLERK_JWT_ISSUER_DOMAIN` and expecting it to do something — nothing reads it. The issuer that anchors token validation is the **server's** `CLERK_ISSUER` (`server/app/core/config.py`, `AuthSettings`); the app only needs the publishable key and the sign-in/sign-up URLs
-- Using `<Show when={{ role }}>` (current SDK) — not available on this SDK version
-- Using `<Protect role="org:...">` — there is no organization; that prop reads org roles, which this template does not have
+- Using `<Show when={{ role: "..." }}>` for the platform role — it checks Clerk's *organization* role, which this template does not have; use `useAppAuth()` or `getUserRole()`
+- Using `<SignedIn>`, `<SignedOut>` or `<Protect>` — removed in Core 3, they throw when rendered; use `<Show>`
 - Reading `sessionClaims.metadata.role` or Clerk's organization-role field for role checks — the claim is a top-level `sessionClaims.role`, read through `getUserRole()`
 - Calling `useAuth()` / `useUser()` directly in components — use `useAppAuth()` from `@app/auth`
 - Putting auth logic in `packages/ui` — it belongs in `packages/auth`
