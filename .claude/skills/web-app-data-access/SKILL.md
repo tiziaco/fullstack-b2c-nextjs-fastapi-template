@@ -49,7 +49,8 @@ Components are the modern default" is not one — in this repo it is a downgrade
 
 The generated hook gives you four things the server path makes you rebuild:
 
-1. **Auth.** `useApiFetch` reads the live Clerk token on every call via `useAppAuth()`.
+1. **Auth.** `useApiFetch` reads the live Clerk token on every call via `useAppAuth()`. The token
+   call waits until Clerk knows the session, so a query needs no `enabled: isLoaded` guard.
 2. **Types.** Request and response types come from the committed OpenAPI contract. A hand-written
    type describing an API payload is a bug.
 3. **Errors.** Every hook's `error` is an `ApiError` — `{ status, body, requestId }`.
@@ -110,6 +111,9 @@ toast.error(String(error.body))
 - **Never change a server route without `make gen-contract` in the same commit.** The pre-commit hook
   blocks it; the image build and CI fail on it.
 - **Never call a generated hook outside a Client Component.** It calls `useAppAuth()` and will throw.
+- **Never call a generated hook outside the `(dashboard)` route group.** `QueryProvider` is mounted in
+  that group's layout, so elsewhere the hook throws for lack of a `QueryClient`. A new signed-in route
+  group mounts its own.
 
 ## Reference
 

@@ -88,7 +88,7 @@ ripping out first.
 │   │   └── web/                    # The application (port 3000)
 │   └── packages/
 │       ├── api-client/            # @app/api-client — generated from openapi.json
-│       ├── auth/                  # @app/auth — Role, useAppAuth(), getUserRole()
+│       ├── auth/                  # @app/auth — AuthProvider, useAppAuth(), Role, getUserRole()
 │       ├── core/                  # @app/core — cn(), NavItem, copy; no renderer
 │       ├── ui/                    # @app/ui — shadcn/Base UI primitives (web only)
 │       └── components/            # @app/components — composed app chrome

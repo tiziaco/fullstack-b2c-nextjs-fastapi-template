@@ -12,7 +12,7 @@ web-app/
 │   └── web/                # The application (port 3000)
 └── packages/
     ├── api-client/        # Generated API client from the OpenAPI spec (packages/api-client)
-    ├── auth/              # Role enum, useAppAuth(), getUserRole() (packages/auth)
+    ├── auth/              # AuthProvider, useAppAuth(), Role enum, getUserRole() (packages/auth)
     ├── core/              # cn(), NavItem, curated copy — no renderer (packages/core)
     ├── ui/                # shadcn/Base UI primitives — WEB ONLY (packages/ui)
     └── components/        # Composed app chrome, built on ui (packages/components)
@@ -121,7 +121,9 @@ Invoke these skills before starting the relevant task:
 
 The `clerk*` skills are Clerk's generic, vendored guidance. Where they differ from this
 repo, this repo wins: webhooks are received by FastAPI (`server/app/integrations/clerk/webhooks/`),
-not a Next.js route; there are no organizations; components use `useAppAuth()`.
+not a Next.js route; there are no organizations; components use `useAppAuth()`, including for
+`signOut()`; and a page does not call `auth.protect()` unless it renders private data itself
+(see **Authentication** below for the rule and why).
 
 ---
 
@@ -207,7 +209,9 @@ API-aware pieces. That is also the promotion mechanism — `SettingsDialog` move
 
 - **Clerk** handles auth — no login/register endpoints to build
 - Client components: `useAppAuth()` from `@app/auth` — never `useUser()` / `useAuth()` directly. Server components: `currentUser()`
-- Trust middleware: if a protected route renders, the user is authenticated — no manual auth checks needed
+- **Where the auth check goes:** where private data is read. Here that is FastAPI, on every request. `proxy.ts` only redirects signed-out visitors early; it is not the security boundary
+  - A page that loads its data through the generated API hooks needs no check of its own. Its HTML holds no private data, and a check would make a static page dynamic for nothing
+  - A page that renders private data on the server, and any route handler or server action that is not deliberately public, starts with `await auth.protect()` from `@clerk/nextjs/server`. The proxy does not reliably cover these: its matcher skips paths ending in `.csv`, `.html` and the like, and a server action is called by ID, not by path. The template has none today
 - Use embedded Clerk components (custom routes), not hosted Account Portal
 
 ### Clerk RBAC — Auth Package and Role-Gated Rendering
@@ -216,11 +220,32 @@ Shared auth logic lives in **`packages/auth`** (`@app/auth`) — not in `package
 
 This project is on `@clerk/nextjs` **v7 (Core 3)**. `<SignedIn>`, `<SignedOut>` and `<Protect>` no longer exist; use `<Show>`. Import Clerk types from `@clerk/nextjs/types`, not the retired `@clerk/types`.
 
+**Two files touch Clerk's session**, and nothing they expose is a Clerk type:
+
+- `auth-provider.tsx` — `AuthProvider`, a Server Component that mounts `ClerkProvider`. It is
+  all a root layout renders, inside `<body>`. ESLint rejects importing `ClerkProvider` in the app.
+- `auth-context.tsx` — the client half that calls Clerk's hooks and maps them to `useAppAuth()`.
+  A new hook goes here, never in the server file.
+
+`useAppAuth()` returns `user` (`AppUser`: `name`, `firstName`, `email`, `imageUrl`, each `null`
+when absent), `role`, `isLoaded`, `getToken` and `signOut`. `getToken` waits until Clerk knows
+the session, so a query fired during first load or right after sign-in still carries a token.
+
+**Signing out:** `signOut()` from `useAppAuth()`, never `useClerk().signOut` or a router push. It
+ends the session, then loads `AuthProvider`'s `signOutUrl` as a new document, so nothing the
+previous user cached survives. If the session could not be ended it rejects and stays on the page;
+the caller must tell the user, as `ClerkUserPanel` does. `proxy.ts` sends `Cache-Control: no-store`
+on every protected page, so Back after signing out cannot restore it from the browser's back/forward
+cache. A static public page that links into the dashboard would need the header too. When the user changes any other way
+(signed out in another tab, session expired or revoked, another account), `AuthContextProvider`
+reloads the document for the same reason. `QueryProvider` sits in `(dashboard)/layout.tsx`, not the root
+layout, for the same reason: a route outside that group cannot call a generated hook.
+
 **The role has no tenant behind it.** There are no Clerk Organizations in this template.
 The platform role is a plain user attribute: set `publicMetadata.role` on the user in
 Clerk, and the Clerk dashboard's session token customization copies it onto every
 session token as a top-level `role` claim (`{"role": "{{user.public_metadata.role}}"}`
-— see `docs/setup/clerk.md`). `AuthProvider` (`packages/auth/src/provider.tsx`) reads
+— see `docs/setup/clerk.md`). `AuthContextProvider` (`packages/auth/src/auth-context.tsx`) reads
 that claim off `sessionClaims.role`, not off Clerk's organization-role field and not off
 `sessionClaims.metadata.role`.
 
@@ -239,10 +264,10 @@ custom session claim, which `<Show>`'s `role`/`permission` conditions do not rea
 it explicitly instead: `useAppAuth()` client-side (above), or `sessionClaims.role` read
 server-side / in middleware and passed through `getUserRole()` from `@app/auth`.
 
-**Middleware (`proxy.ts`):** every signed-in user may use the app today; there is no
-route matcher gating by role yet. If a route needs one, read `sessionClaims.role` from
-`auth()` and pass it through `getUserRole()` — never read Clerk's organization-role
-field (there is no org context) and never branch on the raw claim string directly.
+**Enforcing a role:** in FastAPI, with `require_role()` on the endpoint. Hiding UI by role, or
+redirecting by role in `proxy.ts`, is convenience only. If a redirect is wanted, read
+`sessionClaims.role` from `auth()` and pass it through `getUserRole()` — never read Clerk's
+organization-role field (there is no org context) and never branch on the raw claim string directly.
 
 ### API Client — Generated, Never Hand-Written
 
@@ -318,6 +343,7 @@ toast.error(String(error.body))
 - Using `<SignedIn>`, `<SignedOut>` or `<Protect>` — removed in Core 3, they throw when rendered; use `<Show>`
 - Reading `sessionClaims.metadata.role` or Clerk's organization-role field for role checks — the claim is a top-level `sessionClaims.role`, read through `getUserRole()`
 - Calling `useAuth()` / `useUser()` directly in components — use `useAppAuth()` from `@app/auth`
+- Calling `useClerk().signOut` — use `signOut()` from `useAppAuth()`, which also drops the previous user's cached data
 - Putting auth logic in `packages/ui` — it belongs in `packages/auth`
 - Importing `@app/ui` or anything DOM-flavoured into `packages/core` — it has no `"dom"` lib and will not compile
 - Adding a primitive to `packages/ui/src/primitives/` and forgetting the matching line in `packages/ui/src/index.ts`

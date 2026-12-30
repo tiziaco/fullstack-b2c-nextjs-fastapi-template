@@ -39,7 +39,7 @@ platform role is a plain user attribute, not a tenant membership.
 |---|---|---|
 | An application | publishable + secret key | the web app, the server |
 | `publicMetadata.role` on each user | the value the session token customization reads | `Role` enum, `require_role()`, `useAppAuth()` |
-| A session token customization | a `role` claim on every session token | `get_current_role()` on the server; `AuthProvider` on the client |
+| A session token customization | a `role` claim on every session token | `get_current_role()` on the server; `useAppAuth()` on the client |
 | (optional) An OAuth app | `CLERK_OAUTH_CLIENT_ID` | the Authorize button on `/docs` |
 | A webhook endpoint | `CLERK_WEBHOOK_SIGNING_SECRET` | see `clerk-webhooks.md` |
 

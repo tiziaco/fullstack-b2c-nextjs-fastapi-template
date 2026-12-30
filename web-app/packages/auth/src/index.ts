@@ -1,2 +1,3 @@
 export * from "./permissions"
-export { AuthProvider, useAppAuth } from "./provider"
+export { AuthProvider } from "./auth-provider"
+export { useAppAuth, type AppUser } from "./auth-context"

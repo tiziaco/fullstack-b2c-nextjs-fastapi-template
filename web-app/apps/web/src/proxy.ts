@@ -1,7 +1,15 @@
-import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server"
+import { clerkMiddleware } from "@clerk/nextjs/server"
 import { NextResponse } from "next/server"
 
-const isPublicRoute = createRouteMatcher(["/sign-in(.*)", "/sign-up(.*)"])
+// Every other path needs a signed-in user, so a page missing from this list
+// sends visitors to sign-in rather than letting them in.
+const PUBLIC_PATHS = ["/sign-in", "/sign-up"]
+
+function isPublicPath(pathname: string): boolean {
+  return PUBLIC_PATHS.some(
+    (path) => pathname === path || pathname.startsWith(`${path}/`),
+  )
+}
 
 export default clerkMiddleware(async (auth, req) => {
   // `/` is an alias for `/home`, and the redirect has to happen here rather
@@ -16,13 +24,21 @@ export default clerkMiddleware(async (auth, req) => {
     return NextResponse.redirect(new URL("/home", req.url))
   }
 
-  // Allow public routes (sign-in, sign-up) without auth
-  if (isPublicRoute(req)) return
+  if (isPublicPath(req.nextUrl.pathname)) return
 
-  // Every signed-in user may use the app. Role gating belongs on the routes
-  // that need it: add a matcher here (e.g. /admin(.*)) reading
-  // sessionClaims.role through getUserRole() when such routes exist.
+  // An early redirect for signed-out visitors, not the security boundary: that
+  // is FastAPI, which checks the token and the role on every request. A page
+  // that renders private data itself, a route handler or a server action needs
+  // its own check. See "Authentication" in web-app/CLAUDE.md.
   await auth.protect()
+
+  // Back after signing out could otherwise restore this page, with the previous
+  // user's data, from the browser's back/forward cache: no request, so nothing
+  // here would run. Next.js already sends no-store on pages it renders per
+  // request; this covers the static ones.
+  const response = NextResponse.next()
+  response.headers.set("Cache-Control", "private, no-store")
+  return response
 })
 
 export const config = {
