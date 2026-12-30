@@ -528,10 +528,14 @@ function SidebarMenuButton({
     tooltip?: string | React.ComponentProps<typeof TooltipContent>
   } & VariantProps<typeof sidebarMenuButtonVariants>) {
   const { isMobile, state } = useSidebar()
+  const iconOnly = state === "collapsed" && !isMobile
   const comp = useRender({
     defaultTagName: "button",
     props: mergeProps<"button">(
       {
+        // Collapsed, the text is display: none, so the tooltip names the row.
+        "aria-label":
+          iconOnly && typeof tooltip === "string" ? tooltip : undefined,
         className: cn(sidebarMenuButtonVariants({ variant, size }), className),
       },
       props,
@@ -565,7 +569,7 @@ function SidebarMenuButton({
       <TooltipContent
         side="right"
         align="center"
-        hidden={state !== "collapsed" || isMobile}
+        hidden={!iconOnly}
         {...tooltip}
       />
     </Tooltip>

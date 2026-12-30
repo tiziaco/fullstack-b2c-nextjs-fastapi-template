@@ -204,7 +204,10 @@ API-aware pieces. That is also the promotion mechanism — `SettingsDialog` move
 - **Wrap every page and `loading.tsx` in `PageContainer`** (`@app/components/layout/page-container`).
   The layout adds no padding, so a full-bleed page can skip it
 - Sidebar rows use `SidebarMenuButton size="md"`; the user panel uses `lg`
-- A nav entry stays active on the pages under it (`isActivePath`)
+- A nav entry stays active on the pages under it (`isActivePath`); when entries nest, only the
+  most specific one is active
+- A sidebar row that navigates passes its link as `render={<Link />}`. A link inside the button
+  leaves the row's padding dead to clicks
 - `(dashboard)/layout.tsx` reads the `sidebar_state` cookie so a collapsed sidebar renders collapsed
   on the server. That makes every page in the group dynamic
 - Colours: `--brand`, `--sidebar-active`, `--sidebar-active-foreground` in

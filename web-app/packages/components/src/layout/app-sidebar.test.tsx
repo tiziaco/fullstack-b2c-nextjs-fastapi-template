@@ -1,7 +1,7 @@
-import { render, screen } from "@testing-library/react"
+import { render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { SidebarProvider } from "@app/ui/sidebar"
-import { describe, expect, it } from "vitest"
+import { SidebarProvider, SidebarTrigger } from "@app/ui/sidebar"
+import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { AppSidebar } from "./app-sidebar"
 
@@ -57,5 +57,35 @@ describe("AppSidebar toggle", () => {
     expect(
       screen.getByRole("button", { name: "Collapse sidebar" }),
     ).toHaveFocus()
+  })
+})
+
+describe("AppSidebar on a phone", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it("closes the sheet when a nav link is followed", async () => {
+    // useIsMobile reads innerWidth; matchMedia only tells it when to re-read.
+    vi.stubGlobal("innerWidth", 390)
+    render(
+      <SidebarProvider>
+        <AppSidebar
+          items={[{ title: "Reports", url: "#reports" }]}
+          logoSrc="/images/logo-small.png"
+          logoText="Template App"
+        />
+        <SidebarTrigger />
+      </SidebarProvider>,
+    )
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Toggle Sidebar" }),
+    )
+    await userEvent.click(await screen.findByRole("link", { name: "Reports" }))
+
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    )
   })
 })

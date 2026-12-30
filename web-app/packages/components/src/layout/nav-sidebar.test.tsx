@@ -68,6 +68,59 @@ describe("MenuNavigator", () => {
     )
   })
 
+  it("marks only the most specific entry when one sits under another", () => {
+    usePathname.mockReturnValue("/admin/users/42")
+    renderInSidebar(
+      <MenuNavigator
+        items={[
+          { title: "Overview", url: "/admin" },
+          { title: "Users", url: "/admin/users" },
+        ]}
+      />,
+    )
+
+    expect(screen.getByRole("link", { name: "Users" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    )
+    expect(screen.getByRole("link", { name: "Overview" })).not.toHaveAttribute(
+      "aria-current",
+    )
+  })
+
+  // A link inside the row's button leaves the row's padding dead to clicks.
+  it("makes the whole row the link", () => {
+    usePathname.mockReturnValue("/home")
+    renderInSidebar(<MenuNavigator items={FLAT} />)
+
+    expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute(
+      "data-sidebar",
+      "menu-button",
+    )
+    expect(screen.queryByRole("button")).not.toBeInTheDocument()
+  })
+
+  // Collapsed, CSS hides the row's text, which jsdom does not apply: assert the
+  // attribute, since the name would be found from the text either way.
+  it("labels the rows only while the sidebar is collapsed", () => {
+    usePathname.mockReturnValue("/home")
+    const { unmount } = renderInSidebar(<MenuNavigator items={FLAT} />)
+    expect(screen.getByRole("link", { name: "Home" })).not.toHaveAttribute(
+      "aria-label",
+    )
+    unmount()
+
+    render(
+      <SidebarProvider defaultOpen={false}>
+        <MenuNavigator items={FLAT} />
+      </SidebarProvider>,
+    )
+    expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute(
+      "aria-label",
+      "Home",
+    )
+  })
+
   it("falls back to / when usePathname returns null", () => {
     usePathname.mockReturnValue(null)
     renderInSidebar(<MenuNavigator items={FLAT} />)
