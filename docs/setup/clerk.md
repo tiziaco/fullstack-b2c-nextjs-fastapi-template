@@ -179,10 +179,8 @@ a `<ClerkProvider>` prop — which is why grepping the repo for them finds only 
 files and docs.
 
 > The two redirect variables were named `…_AFTER_SIGN_IN_URL` / `…_AFTER_SIGN_UP_URL`
-> before. Those map to props `@clerk/nextjs` v6 deprecated, and the deprecation is not
-> cosmetic: a `?redirect_url=` on the sign-in URL — present after a sign-out, or when
-> middleware bounces someone off a protected route — takes priority and the legacy prop
-> is ignored outright, so the user silently lands somewhere other than `/home`.
+> before. `@clerk/nextjs` v7 no longer reads the old names at all: set them and nothing
+> complains, but the user silently lands somewhere other than `/home`.
 > `FALLBACK` rather than `FORCE` is deliberate: it keeps "send them back where they were
 > heading" and only falls back to `/home`.
 

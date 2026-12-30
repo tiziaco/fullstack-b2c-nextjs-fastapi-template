@@ -9,7 +9,7 @@
 
 import { createContext, useContext } from "react"
 import { useAuth, useUser } from "@clerk/nextjs"
-import type { UserResource } from "@clerk/types"
+import type { UserResource } from "@clerk/nextjs/types"
 import { getUserRole, Role } from "./permissions"
 
 interface AuthContextValue {
@@ -23,6 +23,9 @@ interface AuthContextValue {
    * A fresh JWT for the current session, or null when signed out. The only
    * sanctioned way to reach a bearer token: @app/api-client's mutator consumes
    * it, which is what keeps that package off Clerk and on this seam.
+   *
+   * Rejects when the browser is offline, and during server rendering, so call it
+   * from an effect, event handler or query, never while rendering.
    */
   getToken: () => Promise<string | null>
 }

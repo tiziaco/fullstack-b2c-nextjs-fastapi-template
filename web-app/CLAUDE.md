@@ -211,7 +211,7 @@ API-aware pieces. That is also the promotion mechanism — `SettingsDialog` move
 
 Shared auth logic lives in **`packages/auth`** (`@app/auth`) — not in `packages/ui`. This includes the `Role` enum (`user` | `admin`), `getUserRole()`, `isAdmin()`, `ROLE_LABELS`, and the `AuthProvider` / `useAppAuth()` hook.
 
-This project is on `@clerk/nextjs` **v6 (Core 2)**. The current SDK (`<Show>`) is not available.
+This project is on `@clerk/nextjs` **v7 (Core 3)**. `<SignedIn>`, `<SignedOut>` and `<Protect>` no longer exist; use `<Show>`. Import Clerk types from `@clerk/nextjs/types`, not the retired `@clerk/types`.
 
 **The role has no tenant behind it.** There are no Clerk Organizations in this template.
 The platform role is a plain user attribute: set `publicMetadata.role` on the user in

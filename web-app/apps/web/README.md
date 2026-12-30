@@ -84,7 +84,7 @@ The app will be available at http://localhost:3000.
 | Language | TypeScript 5 (strict) |
 | Styling | Tailwind CSS v4 |
 | UI Components | shadcn/ui + Base UI (`@base-ui/react`) + Lucide React |
-| Auth | Clerk (`@clerk/nextjs` v6) |
+| Auth | Clerk (`@clerk/nextjs` v7) |
 | Data Fetching | TanStack Query v5 |
 | Validation | Zod v4 |
 | Notifications | Sonner |
