@@ -1,38 +1,35 @@
 "use client"
 
 import Image from "next/image"
-import { SidebarMenu, SidebarMenuItem, useSidebar } from "@app/ui/sidebar"
+import { SidebarMenu, SidebarMenuItem } from "@app/ui/sidebar"
 
 interface CompanyLogoProps {
   src: string
   alt?: string
+  text: string
 }
 
-export function CompanyLogo({ src, alt = "Logo" }: CompanyLogoProps) {
-  const { state } = useSidebar()
-
+export function CompanyLogo({ src, alt = "Logo", text }: CompanyLogoProps) {
   return (
     <SidebarMenu className="mb-10">
       <SidebarMenuItem>
-        <div className="flex items-center gap-2">
-          {state === "collapsed" && (
-            <Image
-              src={src}
-              alt={alt}
-              width={40}
-              height={40}
-              className="h-10 w-10 object-contain"
-            />
-          )}
-          {state !== "collapsed" && (
-            <Image
-              src={src}
-              alt={alt}
-              width={250}
-              height={40}
-              className="h-10 w-auto object-contain"
-            />
-          )}
+        {/* pr-8 keeps a long name clear of the sidebar toggle. */}
+        <div className="flex items-center gap-0.5 overflow-hidden pr-8 group-data-[collapsible=icon]:pr-0">
+          {/* The 44px box is centred on the nav icons' column, in both the expanded
+              and the 4rem collapsed sidebar. object-contain fits a mark of any
+              shape inside it. */}
+          <Image
+            src={src}
+            alt={alt}
+            width={44}
+            height={32}
+            // Collapsed, the sidebar toggle takes the mark's place while the header
+            // (AppSidebar's group/header) is hovered or the toggle has keyboard focus.
+            className="h-8 w-11 max-w-none shrink-0 object-contain group-data-[collapsible=icon]:group-hover/header:invisible group-data-[collapsible=icon]:group-has-[button:focus-visible]/header:invisible"
+          />
+          <span className="truncate text-sm font-bold tracking-widest text-brand group-data-[collapsible=icon]:hidden">
+            {text}
+          </span>
         </div>
       </SidebarMenuItem>
     </SidebarMenu>

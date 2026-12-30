@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest"
 import { render, screen } from "@testing-library/react"
 import { SidebarProvider } from "@app/ui"
 import type { NavItem } from "@app/core/types/nav"
-import { MenuNavigator } from "./nav-sidebar"
+import { MenuNavigator, isActivePath } from "./nav-sidebar"
 
 // usePathname is the component's only input besides its props. Mocking the
 // module (rather than wrapping in a real router) is the pattern a fork copies
@@ -28,6 +28,19 @@ const FLAT: NavItem[] = [
   { title: "Reports", url: "/reports" },
 ]
 
+describe("isActivePath", () => {
+  it.each([
+    ["/reports", "/reports", true],
+    ["/reports/42", "/reports", true],
+    ["/reports-archive", "/reports", false],
+    ["/home", "/reports", false],
+    // An item at the root would otherwise be active everywhere.
+    ["/home", "/", false],
+  ])("on %s, the %s entry is active: %s", (pathname, url, active) => {
+    expect(isActivePath(pathname, url)).toBe(active)
+  })
+})
+
 describe("MenuNavigator", () => {
   it("marks the item matching the current path", () => {
     usePathname.mockReturnValue("/home")
@@ -42,13 +55,14 @@ describe("MenuNavigator", () => {
     )
   })
 
-  it("matches the path exactly, so a child route does not light up its parent", () => {
-    // This pins a decision rather than an accident: /home/settings leaves /home
-    // inactive because the check is `pathname === item.url`, not startsWith.
-    // Changing to prefix matching should fail here and be a deliberate choice.
-    usePathname.mockReturnValue("/home/settings")
+  it("keeps an item lit on the pages under it", () => {
+    usePathname.mockReturnValue("/reports/42")
     renderInSidebar(<MenuNavigator items={FLAT} />)
 
+    expect(screen.getByRole("link", { name: "Reports" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    )
     expect(screen.getByRole("link", { name: "Home" })).not.toHaveAttribute(
       "aria-current",
     )

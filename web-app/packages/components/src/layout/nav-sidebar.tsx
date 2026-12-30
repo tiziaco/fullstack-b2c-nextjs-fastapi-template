@@ -14,14 +14,19 @@ import {
 } from "@app/ui/sidebar"
 import type { NavItem } from "@app/core/types/nav"
 
+/** An entry is active on its own page and on any page under it: /reports/<id> lights Reports. */
+export function isActivePath(pathname: string, url: string): boolean {
+  return pathname === url || pathname.startsWith(`${url}/`)
+}
+
 export function MenuNavigator({ items }: { items: NavItem[] }) {
   const pathname = usePathname() || "/"
 
   return (
     <SidebarGroup>
-      <SidebarMenu>
+      <SidebarMenu className="gap-0.5">
         {items.map((item) => {
-          const isActive = pathname === item.url
+          const isActive = isActivePath(pathname, item.url)
           const hasItems = item.items && item.items.length > 0
 
           if (hasItems) {
@@ -30,7 +35,7 @@ export function MenuNavigator({ items }: { items: NavItem[] }) {
                 <SidebarMenuItem>
                   <div className="relative flex items-center w-full">
                     <SidebarMenuButton
-                      size="lg"
+                      size="md"
                       tooltip={item.title}
                       isActive={isActive}
                     >
@@ -48,7 +53,10 @@ export function MenuNavigator({ items }: { items: NavItem[] }) {
                     <CollapsibleContent>
                       <SidebarMenuSub>
                         {item.items.map((subItem) => {
-                          const isSubActive = pathname === subItem.url
+                          const isSubActive = isActivePath(
+                            pathname,
+                            subItem.url,
+                          )
                           return (
                             <SidebarMenuSubItem key={subItem.title}>
                               <SidebarMenuSubButton isActive={isSubActive}>
@@ -68,7 +76,7 @@ export function MenuNavigator({ items }: { items: NavItem[] }) {
           return (
             <SidebarMenuItem key={item.title}>
               <SidebarMenuButton
-                size="lg"
+                size="md"
                 tooltip={item.title}
                 isActive={isActive}
               >
