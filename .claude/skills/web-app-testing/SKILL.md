@@ -51,8 +51,8 @@ Three of these produce a failure — or a false pass — that points nowhere nea
 `SidebarProvider` then calls `useIsMobile()` → `window.matchMedia`, which jsdom does not implement —
 hence the stub in `vitest.setup.ts`.
 
-The wrapper is inlined per test file on purpose. When a third file needs it, promote it to an
-`@app/test-utils` workspace package rather than inventing a path alias, which would mean editing six
+The wrapper is inlined per test file on purpose: it is one line. If shared test helpers ever outgrow that,
+use an `@app/test-utils` workspace package rather than a path alias, which would mean editing six
 standalone tsconfigs.
 
 ### 2. `isDevelopment` is a module-load constant — the naive test silently covers half the component
@@ -84,7 +84,7 @@ that points nowhere near the cause.
 Related: **do not put `NODE_ENV` in an env file.** Next assigns it per command (`next dev` →
 development, `next build` → production) and `@next/env` refuses to override a variable already
 present in `process.env`, so the entry is inert for Next and only leaks into whatever else reads the
-file. `.env.example` shipped `NODE_ENV=production` for exactly this reason and it has been removed.
+file.
 
 ## Conventions
 

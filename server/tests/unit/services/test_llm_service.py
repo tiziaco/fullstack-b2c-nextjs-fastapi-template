@@ -210,6 +210,31 @@ class TestLLMServiceCall:
         assert service._current_model_index == before_index
 
 
+class TestLLMServiceRetry:
+    """Tests for the tenacity decorator, which TestLLMServiceCall patches out."""
+
+    @pytest.mark.asyncio
+    async def test_rate_limited_call_is_retried(self, messages):
+        """A transient error is retried, and logging the retry must not raise.
+
+        structlog maps the level through a dict keyed by int, so a level name
+        such as "WARNING" raises KeyError in before_sleep and aborts the retry.
+        """
+        service = LLMService()
+        expected = AIMessage(content="ok")
+        rate_limited = RateLimitError("Rate limited", response=MagicMock(status_code=429), body=None)
+        llm = MagicMock(ainvoke=AsyncMock(side_effect=[rate_limited, expected]))
+
+        with (
+            patch.object(service, "get_llm", return_value=llm),
+            patch.object(LLMService._call_llm_with_retry.retry, "sleep", new=AsyncMock()),
+        ):
+            result = await service._call_llm_with_retry(messages)
+
+        assert result is expected
+        assert llm.ainvoke.await_count == 2
+
+
 class TestLLMServiceModelSwitching:
     """Tests for circular model switching."""
 

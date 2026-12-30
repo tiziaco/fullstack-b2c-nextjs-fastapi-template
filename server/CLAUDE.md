@@ -93,13 +93,13 @@ server/
 │   ├── api/
 │   │   ├── v1/              # Route handlers: admin.py, auth.py, chatbot.py, conversation.py, webhooks.py
 │   │   ├── dependencies/    # FastAPI deps: db session, current user, conversation ownership
-│   │   ├── middlewares/     # Auth (JWT), access logging, correlation ID, rate limiting
-│   │   └── system/          # Health + Prometheus metrics endpoints
+│   │   ├── middlewares/     # Auth (JWT), access logging, CORS, security headers, Prometheus (/metrics)
+│   │   └── system/          # Root, health and readiness endpoints
 │   ├── agents/
 │   │   ├── base/            # Abstract BaseAgent class
 │   │   ├── shared/          # memory/, checkpointing/, observability/
 │   │   └── chatbot/         # graph.py, state.py, prompts/, tools/
-│   ├── core/                # Settings (config.py), app factory
+│   ├── core/                # Settings (config.py), logging, metrics, rate limiter, API metadata
 │   ├── database/            # Async engine, session factory
 │   ├── exceptions/          # base.py — exception hierarchy
 │   ├── integrations/        # Third-party protocols: clerk/ (client + webhooks/)
@@ -152,7 +152,7 @@ logger.error("something failed")  # use .exception() to preserve tracebacks
 
 ## Exception Handling
 
-Services raise domain exceptions; the centralized handler translates them to HTTP. **Never** raise `HTTPException` from services. **Never** add try/except in route handlers.
+Services raise domain exceptions; the centralized handler translates them to HTTP. **Never** raise `HTTPException` from services. **Never** add try/except in route handlers — except inside a streaming generator (`chat_stream`), where the response has already started and the centralized handler can no longer change it.
 
 ```python
 # In a service
@@ -324,12 +324,15 @@ New tests mirror the `app/` structure: a test for `app/services/llm/service.py` 
 When a user is deleted (`DELETE /api/v1/auth/me`), in order:
 
 1. Clerk deletion (JWTs immediately invalidated)
-2. LangGraph checkpoints hard-deleted (`delete_conversation_checkpoints`)
-3. mem0 memories deleted (`delete_user_memory`)
-4. User PII anonymized via `AnonymizableMixin.anonymize_user()`
-5. Conversation records soft-deleted
+2. Conversation records soft-deleted, collecting their IDs
+3. LangGraph checkpoints hard-deleted for each ID (`delete_conversation_checkpoints`)
+4. mem0 memories deleted (`delete_user_memory`)
+5. User PII anonymized via `AnonymizableMixin.anonymize_user()`
+
+Steps 2–5 are `UserService.erase_user()`, shared with the `user.deleted` webhook. 3 and 4
+must come before 5: anonymizing destroys the identifiers they are keyed by.
 
 Rules:
 - Never use `SoftDeleteMixin` on `User` — it leaves PII in the DB
 - New models with PII must implement `AnonymizableMixin` and an `anonymize_*()` method
-- Always call `delete_conversation_checkpoints()` before soft-deleting a conversation
+- Deleting a conversation always clears its checkpoints (`delete_conversation_checkpoints()`) in the same operation; when erasing a user, that must happen before `anonymize_user()`

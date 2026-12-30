@@ -35,13 +35,15 @@ except ExternalError as e:
 For transient failures on external calls, use `tenacity`:
 
 ```python
+import logging
+
 from tenacity import retry, stop_after_attempt, wait_exponential, retry_if_exception_type, before_sleep_log
 
 @retry(
     stop=stop_after_attempt(3),
     wait=wait_exponential(multiplier=1, min=2, max=10),
     retry=retry_if_exception_type((RateLimitError, APITimeoutError)),
-    before_sleep=before_sleep_log(logger, "WARNING"),
+    before_sleep=before_sleep_log(logger, logging.WARNING),  # the int: structlog raises KeyError on "WARNING"
     reraise=True,
 )
 async def _call_with_retry(self, ...):

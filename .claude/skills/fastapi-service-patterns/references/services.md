@@ -51,17 +51,13 @@ class PaymentRepository:
     async def list(
         db: AsyncSession, user_id: str, filters: PaymentFilters, offset: int, limit: int
     ) -> tuple[list[Payment], int]:
-        stmt = (
-            select(Payment)
-            .where(Payment.user_id == user_id, Payment.deleted_at.is_(None))
-            .offset(offset)
-            .limit(limit)
-        )
+        filtered = select(Payment).where(Payment.user_id == user_id, Payment.deleted_at.is_(None))
         # Apply filters here...
-        result = await db.execute(stmt)
+        result = await db.execute(filtered.offset(offset).limit(limit))
         items = list(result.scalars().all())
 
-        count_stmt = select(func.count()).select_from(stmt.subquery())
+        # Count before offset/limit, or the total is capped at the page size
+        count_stmt = select(func.count()).select_from(filtered.subquery())
         total = (await db.execute(count_stmt)).scalar_one()
 
         return items, total
@@ -128,7 +124,8 @@ A payment checkout follows the same shape — charge via the external client, th
 class PaymentService:
     @staticmethod
     async def checkout(db: AsyncSession, user_id: str, data: CheckoutCreate) -> Payment:
-        charge = stripe_service.create_charge(
+        charge = await asyncio.to_thread(
+            stripe_service.create_charge,
             customer_id=data.stripe_customer_id,
             amount=data.amount,
         )
@@ -141,8 +138,8 @@ class PaymentService:
         return payment
 ```
 
-`stripe_service.create_charge` is a sync SDK call — wrap it in `asyncio.to_thread()` at the call site if the
-underlying client is synchronous (see `references/client-wrappers.md`).
+The Stripe SDK call is synchronous, so it runs in `asyncio.to_thread()` to keep the event loop free
+(see `references/client-wrappers.md`).
 
 ## Rules
 
@@ -153,7 +150,8 @@ underlying client is synchronous (see `references/client-wrappers.md`).
 - All methods (service and repository) are `@staticmethod` and `async` — no state on either class
 - Parameter order: `db` first, then `user_id`, then domain params/data
 - `flush()` + `refresh()` after writes — never `commit()` (the `get_db_session` dependency commits)
-- Soft-delete: set `deleted_at = datetime.now(timezone.utc)`, never issue a `DELETE`
+- Soft-delete: set `deleted_at = datetime.now(timezone.utc)`, never issue a `DELETE`. Personal data is anonymized
+  instead (see **GDPR** in `server/CLAUDE.md`)
 - Soft-delete queries always filter `deleted_at.is_(None)`
 - PATCH updates use `model_dump(exclude_unset=True)` — only write fields the caller actually sent
 - Log significant mutations with structured key=value pairs (`logger.info`, `logger.warning`)

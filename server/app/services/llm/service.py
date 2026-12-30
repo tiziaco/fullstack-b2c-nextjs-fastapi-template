@@ -1,5 +1,6 @@
 """LLM service for managing LLM calls with retries and fallback mechanisms."""
 
+import logging
 from typing import (
     Any,
     Dict,
@@ -202,7 +203,7 @@ class LLMService:
         stop=stop_after_attempt(settings.llm.MAX_LLM_CALL_RETRIES),
         wait=wait_exponential(multiplier=1, min=2, max=10),
         retry=retry_if_exception_type((RateLimitError, APITimeoutError, APIError)),
-        before_sleep=before_sleep_log(logger, "WARNING"),
+        before_sleep=before_sleep_log(logger, logging.WARNING),
         reraise=True,
     )
     async def _call_llm_with_retry(self, messages: List[BaseMessage]) -> BaseMessage:

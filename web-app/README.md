@@ -19,7 +19,7 @@ web-app/
 
 ## Tech Stack
 
-- **Next.js 16** + React 19 + TypeScript 5
+- **Next.js 16** + React 19 + TypeScript 6
 - **Tailwind CSS v4** + shadcn/ui
 - **Clerk** for authentication (`@clerk/nextjs`)
 - **TanStack Query v5** for data fetching and caching

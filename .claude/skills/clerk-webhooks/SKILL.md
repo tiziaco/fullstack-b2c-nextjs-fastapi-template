@@ -1,39 +1,35 @@
 ---
 name: clerk-webhooks
-description: Clerk webhooks for real-time events and data syncing. Always output complete,
-  copy-paste-ready webhook handlers with verifyWebhook(req) verification. Listen for
-  user creation, updates, deletion, and organization events. Build event-driven features
-  like database sync, notifications, integrations.
+description: Clerk webhooks for real-time events and data syncing. Verify with verifyWebhook from the framework-specific package. Handle user, session, organization, billing, and payment events. Build event-driven features like database sync, notifications, and integrations.
 allowed-tools: WebFetch
 license: MIT
 metadata:
   author: clerk
   version: 1.2.0
-compatibility: Requires CLERK_WEBHOOK_SECRET (svix signing secret from Clerk dashboard)
+compatibility: Requires CLERK_WEBHOOK_SIGNING_SECRET (svix signing secret from Clerk dashboard)
 ---
 
 # Webhooks
 
-Always output complete, working, copy-paste-ready webhook handlers. Never output stubs, placeholders, or partial implementations. Include `verifyWebhook(req)` in every handler.
+Output complete, working webhook handlers that verify each webhook with `verifyWebhook`.
 
-## CRITICAL: Always Verify Webhooks
+## When to Use Webhooks
 
-**NEVER skip signature verification**, even for notification-only handlers. Always use `verifyWebhook(req)` from `@clerk/nextjs/webhooks`. This uses the `CLERK_WEBHOOK_SECRET` env var automatically.
+Webhooks are **asynchronous and eventually consistent**. Delivery is fast but not guaranteed to be immediate, and may occasionally fail (Svix retries on a fixed schedule). Use them for:
 
-## CRITICAL: Make Webhook Route Public
+- Database sync (a separate users / orgs table that follows Clerk)
+- Notifications (welcome emails, Slack pings, internal alerts)
+- Integrations triggered by lifecycle events
 
-Webhook routes MUST be excluded from Clerk middleware protection. Without this, Clerk returns 401.
+Do NOT rely on webhook delivery as part of a synchronous flow such as onboarding ("user signs up, then we read X from our DB"). For data the user just created, read it from the [Clerk session token](https://clerk.com/docs/guides/sessions/session-tokens) or call the Backend API directly. Webhooks fill the gap when you need data about _other_ users or events the session token doesn't carry.
 
-```typescript
-// proxy.ts (Next.js <=15: middleware.ts)
-import { clerkMiddleware, createRouteMatcher } from '@clerk/nextjs/server'
+## Verify Every Webhook
 
-const isPublicRoute = createRouteMatcher(['/api/webhooks(.*)'])
+Use `verifyWebhook` from the framework-specific package (`@clerk/nextjs/webhooks`, `@clerk/express/webhooks`, `@clerk/hono/webhooks`, etc.). Pass it the request, the context (`c`) in Hono, or the `event` in Nuxt. `verifyWebhook` reads `CLERK_WEBHOOK_SIGNING_SECRET` automatically, except in Nuxt, which reads `NUXT_CLERK_WEBHOOK_SIGNING_SECRET`, and Astro, where you pass `signingSecret`. It throws on bad signatures. Skipping verification, even for notification-only handlers, exposes the endpoint to spoofed events.
 
-export default clerkMiddleware((auth, req) => {
-  if (!isPublicRoute(req)) auth().protect()
-})
-```
+## Keep the Webhook Route Unprotected
+
+Webhook deliveries carry no user session. `verifyWebhook` is the only check the route needs. A bare `clerkMiddleware()` protects nothing, so the route is already reachable. Don't call `auth.protect()` for `/api/webhooks(.*)`, in middleware or in the handler. A project that does returns `404` for every delivery until that call is removed. See [Ensure the webhook route is public](https://clerk.com/docs/guides/development/webhooks/syncing#ensure-the-webhook-route-is-public).
 
 ## Complete Webhook Handler (Next.js App Router)
 
@@ -47,7 +43,7 @@ export async function POST(req: NextRequest) {
   // ALWAYS verify - never skip, even for notification-only handlers
   let evt
   try {
-    evt = await verifyWebhook(req) // uses CLERK_WEBHOOK_SECRET automatically
+    evt = await verifyWebhook(req) // uses CLERK_WEBHOOK_SIGNING_SECRET automatically
   } catch (err) {
     console.error('Webhook verification failed:', err)
     return new Response('Verification failed', { status: 400 })
@@ -91,7 +87,7 @@ export async function POST(req: NextRequest) {
 
 ## Full Example: Welcome Email (Resend) + Slack Notification on user.created
 
-**ALWAYS use this COMPLETE pattern — never stub it out:**
+Notification-only handlers still verify the signature. Same pattern as the database-sync handler:
 
 ```typescript
 // app/api/webhooks/route.ts
@@ -105,7 +101,7 @@ export async function POST(req: NextRequest) {
   // Step 1: ALWAYS verify the webhook signature - NEVER skip this
   let evt
   try {
-    evt = await verifyWebhook(req) // uses CLERK_WEBHOOK_SECRET env var
+    evt = await verifyWebhook(req) // uses CLERK_WEBHOOK_SIGNING_SECRET env var
   } catch (err) {
     console.error('Webhook verification failed:', err)
     return new Response('Verification failed', { status: 400 })
@@ -141,16 +137,6 @@ export async function POST(req: NextRequest) {
 }
 ```
 
-**Also include proxy.ts (Next.js <=15: middleware.ts) to make the route public:**
-```typescript
-// proxy.ts (Next.js <=15: middleware.ts)
-import { clerkMiddleware, createRouteMatcher } from '@clerk/nextjs/server'
-const isPublicRoute = createRouteMatcher(['/api/webhooks(.*)'])
-export default clerkMiddleware((auth, req) => {
-  if (!isPublicRoute(req)) auth().protect()
-})
-```
-
 ## Full Example: Organization Membership Sync to Database
 
 ```typescript
@@ -163,7 +149,7 @@ export async function POST(req: NextRequest) {
   // ALWAYS verify signature - never skip, even for simple handlers
   let evt
   try {
-    evt = await verifyWebhook(req) // uses CLERK_WEBHOOK_SECRET env var
+    evt = await verifyWebhook(req) // uses CLERK_WEBHOOK_SIGNING_SECRET env var
   } catch (err) {
     console.error('Webhook verification failed:', err)
     return new Response('Verification failed', { status: 400 })
@@ -215,67 +201,35 @@ export async function POST(req: NextRequest) {
 }
 ```
 
-## Express.js Webhook Handler
+## Other Frameworks
 
-> **CRITICAL**: Use `express.raw()` NOT `express.json()` for webhook routes. Signature verification requires the raw body bytes. `express.json()` parses the body and breaks verification.
+For Express, Astro, Fastify, Hono, Nuxt, React Router, and TanStack Start, use the framework-specific `verifyWebhook` adapter.
+
+See `references/frameworks.md` for full handler examples per framework.
+
+## Type Narrowing for `evt.data`
+
+`verifyWebhook` returns `WebhookEvent`, a discriminated union of all event types. Narrow with `evt.type` to get type-safe access to `evt.data`:
 
 ```typescript
-import express from 'express'
-import { Webhook } from 'svix'
+const evt = await verifyWebhook(req)
 
-const app = express()
-
-// WRONG - breaks verification because it parses the body:
-// app.use(express.json())
-
-// CORRECT - use raw body for webhook route only:
-app.post('/webhooks/clerk', express.raw({ type: 'application/json' }), async (req, res) => {
-  const webhookSecret = process.env.CLERK_WEBHOOK_SECRET!
-
-  const wh = new Webhook(webhookSecret)
-  let evt: any
-  try {
-    // Svix verifies using raw body bytes + svix headers
-    evt = wh.verify(req.body, {
-      'svix-id': req.headers['svix-id'] as string,
-      'svix-timestamp': req.headers['svix-timestamp'] as string,
-      'svix-signature': req.headers['svix-signature'] as string,
-    })
-  } catch (err) {
-    console.error('Webhook verification failed:', err)
-    return res.status(400).json({ error: 'Verification failed' })
-  }
-
-  if (evt.type === 'user.created') {
-    const { id, email_addresses, first_name, last_name } = evt.data
-    const email = email_addresses[0]?.email_address
-    const name = `${first_name ?? ''} ${last_name ?? ''}`.trim()
-    console.log(`New user: ${name} (${email})`)
-  }
-
-  if (evt.type === 'user.updated') {
-    const { id, email_addresses } = evt.data
-    const email = email_addresses[0]?.email_address
-    console.log(`User updated: ${id}, email: ${email}`)
-  }
-
-  if (evt.type === 'user.deleted') {
-    const { id } = evt.data
-    console.log(`User deleted: ${id}`)
-  }
-
-  // Return 200 status on success
-  return res.status(200).json({ received: true })
-})
+if (evt.type === 'user.created') {
+  // evt.data is now UserJSON, autocompletes id, email_addresses, etc.
+  console.log(evt.data.id)
+}
 ```
+
+For manual typing of nested payloads, import the JSON types from your framework's webhook subpath: `DeletedObjectJSON`, `EmailJSON`, `OrganizationInvitationJSON`, `OrganizationJSON`, `OrganizationMembershipJSON`, `SessionJSON`, `SMSMessageJSON`, `UserJSON`.
 
 ## Payload Field Reference
 
 ### User events (`user.created`, `user.updated`, `user.deleted`)
+
 ```typescript
 const {
-  id,                  // Clerk user ID
-  email_addresses,     // array; [0].email_address is primary email
+  id, // Clerk user ID
+  email_addresses, // array; [0].email_address is primary email
   first_name,
   last_name,
   image_url,
@@ -284,20 +238,22 @@ const {
 ```
 
 ### Organization events (`organization.created`, `organization.updated`, `organization.deleted`)
+
 ```typescript
 const {
-  id,    // org ID
-  name,  // org name
+  id, // org ID
+  name, // org name
   slug,
 } = evt.data
 ```
 
 ### Organization Membership events (`organizationMembership.created`, `organizationMembership.updated`, `organizationMembership.deleted`)
+
 ```typescript
 const {
-  organization,        // { id, name, ... }
-  public_user_data,    // { user_id, first_name, last_name, ... }
-  role,                // e.g. 'org:admin', 'org:member'
+  organization, // { id, name, ... }
+  public_user_data, // { user_id, first_name, last_name, ... }
+  role, // e.g. 'org:admin', 'org:member'
 } = evt.data
 // Access: organization.id, public_user_data.user_id, role
 ```
@@ -306,7 +262,7 @@ const {
 
 **User**: `user.created` `user.updated` `user.deleted`
 
-**Session**: `session.created` `session.ended` `session.pending` `session.removed` `session.revoked`
+**Session**: `session.created` `session.ended` `session.removed` `session.revoked`
 
 **Organization**: `organization.created` `organization.updated` `organization.deleted`
 
@@ -318,8 +274,6 @@ const {
 
 **Communication**: `email.created` `sms.created`
 
-**Invitation**: `invitation.accepted` `invitation.created` `invitation.revoked`
-
 **Waitlist**: `waitlistEntry.created` `waitlistEntry.updated`
 
 **Permission**: `permission.created` `permission.updated` `permission.deleted`
@@ -328,7 +282,7 @@ const {
 
 **Subscription**: `subscription.created` `subscription.updated` `subscription.active` `subscription.pastDue`
 
-**Subscription Item**: `subscriptionItem.created` `subscriptionItem.active` `subscriptionItem.updated` `subscriptionItem.canceled` `subscriptionItem.upcoming` `subscriptionItem.ended` `subscriptionItem.abandoned` `subscriptionItem.incomplete` `subscriptionItem.pastDue` `subscriptionItem.freeTrialEnding`
+**Subscription Item**: `subscriptionItem.updated` `subscriptionItem.active` `subscriptionItem.canceled` `subscriptionItem.upcoming` `subscriptionItem.ended` `subscriptionItem.expired` `subscriptionItem.abandoned` `subscriptionItem.incomplete` `subscriptionItem.pastDue` `subscriptionItem.freeTrialEnding`
 
 **Payment**: `paymentAttempt.created` `paymentAttempt.updated`
 
@@ -341,23 +295,37 @@ const {
 ## Common Pitfalls
 
 | Symptom | Cause | Fix |
-|---------|-------|-----|
+| --- | --- | --- |
 | Verification fails (Next.js) | Wrong import or usage | Use `@clerk/nextjs/webhooks`, pass `req` directly |
 | Verification fails (Express) | Using `express.json()` | Use `express.raw({ type: 'application/json' })` for webhook route |
 | Route not found (404) | Wrong path | Use `/api/webhooks` or preserve existing path |
-| Not authorized (401) | Route is protected by middleware | Make route public in `clerkMiddleware()` |
+| 401 or 404 on every delivery | `auth.protect()` covers the webhook route (in middleware or in the handler) | Remove that check; `verifyWebhook` is the only check the route needs |
 | No data in DB | Async job pending | Wait/check logs |
 | Duplicate entries | Only handling `user.created` | Also handle `user.updated` |
 | Timeouts | Handler too slow | Queue async work, return 200 first |
 
 ## Testing & Deployment
 
-**Local**: Use ngrok to tunnel `localhost:3000` to internet. Add ngrok URL to Dashboard endpoint.
+**Local**: Use the Clerk CLI's first-party tunnel — no auth or linked project needed:
 
-**Production**: Update webhook endpoint URL to production domain. Copy `CLERK_WEBHOOK_SECRET` to production env vars.
+```sh
+clerk webhooks listen --token "$(clerk webhooks token)" --forward-to http://localhost:3000/api/webhooks
+```
+
+Add the printed relay URL (`https://webhooks.clerk.com/in/c_.../`) as a webhook endpoint in the Dashboard — events don't flow until you do. The relay preserves the `svix-*` headers, so `verifyWebhook` works with that endpoint's signing secret. Flags, offline signature checks (`clerk webhooks verify`), and agent-mode behavior are in the `clerk-cli` skill. Without the CLI, tunnel `localhost:3000` yourself (`ngrok`, `localtunnel`, `Cloudflare Tunnel`) and add the public URL to the Dashboard endpoint.
+
+**Production**: Update webhook endpoint URL to production domain. Copy `CLERK_WEBHOOK_SIGNING_SECRET` to production env vars.
+
+## References
+
+| Reference | Description |
+| --- | --- |
+| `references/frameworks.md` | Webhook handler examples for Express, Astro, Fastify, Hono, Nuxt, React Router, TanStack Start |
 
 ## See Also
 
+- `clerk-cli` - `clerk webhooks listen`/`verify` for local webhook testing
 - `clerk-setup` - Initial Clerk install
 - `clerk-orgs` - Org membership events
+- `clerk-billing` - Subscription, subscription item, and payment attempt events
 - `clerk-backend-api` - Sync via direct API calls

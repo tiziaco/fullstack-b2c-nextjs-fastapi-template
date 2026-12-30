@@ -81,7 +81,7 @@ The app will be available at http://localhost:3000.
 | Layer | Technology |
 |---|---|
 | Framework | Next.js 16, React 19, App Router |
-| Language | TypeScript 5 (strict) |
+| Language | TypeScript 6 (strict) |
 | Styling | Tailwind CSS v4 |
 | UI Components | shadcn/ui + Base UI (`@base-ui/react`) + Lucide React |
 | Auth | Clerk (`@clerk/nextjs` v7) |
@@ -137,7 +137,7 @@ const { user, role, isLoaded } = useAppAuth()
 if (role === Role.ADMIN) { ... }
 ```
 
-`<Protect role="...">` is not used here — that prop gates Clerk *organization* roles,
+`<Show when={{ role: "..." }}>` is not used here — it checks Clerk *organization* roles,
 which this template does not have. Gate explicitly on `role` from `useAppAuth()`
 instead. See `web-app/CLAUDE.md` for the full rationale and the server-side equivalent.
 

@@ -70,6 +70,8 @@ export function ServerStatus() {
   const { data, isPending } = useGetReadiness()
 
   if (isPending) return <Skeleton className="h-4 w-24" />
+  // No data after loading means the request failed; QueryProvider has already toasted.
+  if (!data) return <span>Status unavailable</span>
   return <span>{data.status}</span>
 }
 ```
