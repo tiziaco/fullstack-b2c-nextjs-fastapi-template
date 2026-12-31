@@ -24,16 +24,16 @@
     },
     {
       "label": "Dev: Database",
-      "detail": "Start Postgres and wait for it to accept connections",
+      "detail": "Start Postgres and migrate it; in a light worktree, check that main's is up",
       "type": "shell",
-      "command": "make docker-run-db ENV=development",
+      "command": "make dev-db",
       "options": { "cwd": "${workspaceFolder}" },
       "presentation": { "reveal": "always", "panel": "dedicated", "clear": true },
       "problemMatcher": []
     },
     {
       "label": "Dev: Migrate",
-      "detail": "Apply Alembic migrations from the host (development)",
+      "detail": "Apply Alembic migrations from the host (development); Dev: Database already does",
       "type": "shell",
       "command": "make migrate ENV=development",
       "options": { "cwd": "${workspaceFolder}/server" },
@@ -90,8 +90,8 @@
     },
     {
       "label": "Dev: All",
-      "detail": "Preflight, start db, migrate, then API server + web app",
-      "dependsOn": ["Dev: Preflight", "Dev: Database", "Dev: Migrate", "Dev: Serve"],
+      "detail": "Preflight, start and migrate db, then API server + web app",
+      "dependsOn": ["Dev: Preflight", "Dev: Database", "Dev: Serve"],
       "dependsOrder": "sequence",
       "group": { "kind": "build", "isDefault": true },
       "problemMatcher": []
@@ -102,7 +102,6 @@
       "dependsOn": [
         "Dev: Preflight",
         "Dev: Database",
-        "Dev: Migrate",
         "Dev: Serve + Tunnel"
       ],
       "dependsOrder": "sequence",

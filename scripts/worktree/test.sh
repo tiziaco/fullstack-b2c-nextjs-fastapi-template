@@ -354,6 +354,40 @@ t_make_guards_promoted() {
   has "$(cat "$DOCKER_LOG")" "up -d web server db"
 }
 
+# ── dev_db.sh ────────────────────────────────────────────────────────────────
+t_dev_db_light_down() {
+  use_ports 253
+  add_worktree a
+  ok script setup "$WT"
+  ko make -C "$WT" dev-db
+  has "$OUT" "$REPO"
+  has "$OUT" "make docker-run-db"
+  eq "$(cat "$DOCKER_LOG")" "" "docker calls"
+}
+
+t_dev_db_light_up() {
+  use_ports 254
+  add_worktree a
+  ok script setup "$WT"
+  listen 25406
+  run make -C "$WT" dev-db
+  kill "$LISTENER"
+  eq "$RC" 0 "exit code ($OUT)"
+  eq "$(cat "$DOCKER_LOG")" "" "docker calls"
+}
+
+# `uv` is a stub: whether the migration works is Alembic's business.
+t_dev_db_promoted() {
+  printf '#!/usr/bin/env bash\necho "uv $*" >> "$DOCKER_LOG"\n' > "$CASE/bin/uv"
+  chmod +x "$CASE/bin/uv"
+  add_worktree a
+  ok script init "$WT"
+  : > "$DOCKER_LOG"
+  ok make -C "$WT" dev-db
+  has "$(cat "$DOCKER_LOG")" "up -d --wait db"
+  has "$(tail -n 1 "$DOCKER_LOG")" "uv run alembic upgrade head"
+}
+
 # ── clean.sh ─────────────────────────────────────────────────────────────────
 t_clean_in_main() {
   ko make -C "$REPO" worktree-clean

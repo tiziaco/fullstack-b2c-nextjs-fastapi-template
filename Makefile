@@ -1,4 +1,4 @@
-.PHONY: help dev-preflight dev-web dev-kill dev-tunnel worktree-new worktree-setup worktree-init worktree-clean guard-main guard-stack test-scripts check check-server check-web test-web gen-contract check-contract deploy-check clerk-bootstrap-env clerk-bootstrap-oauth clerk-pull-config clerk-apply-config clerk-check-config clerk-seed-users docker-build docker-build-web docker-build-api docker-run docker-run-core docker-run-db docker-migrate docker-migrate-status docker-stop docker-logs docker-logs-core clean rebuild rebuild-core
+.PHONY: help dev-preflight dev-db dev-web dev-kill dev-tunnel worktree-new worktree-setup worktree-init worktree-clean guard-main guard-stack test-scripts check check-server check-web test-web gen-contract check-contract deploy-check clerk-bootstrap-env clerk-bootstrap-oauth clerk-pull-config clerk-apply-config clerk-check-config clerk-seed-users docker-build docker-build-web docker-build-api docker-run docker-run-core docker-run-db docker-migrate docker-migrate-status docker-stop docker-logs docker-logs-core clean rebuild rebuild-core
 
 DOCKER_COMPOSE ?= docker-compose
 COMPOSE_FILE ?= docker-compose.dev.yml
@@ -39,6 +39,7 @@ POSTGRES_PORT := $(or $(shell sed -nE 's/^[[:space:]]*(export[[:space:]]+)?POSTG
 help:
 	@echo "Native Dev Commands (no Docker for the app processes):"
 	@echo "  make dev-preflight      - Check ports $(WEB_HOST_PORT)/$(API_HOST_PORT) are free"
+	@echo "  make dev-db             - Start the database and migrate it; in a light worktree, check that main's is up"
 	@echo "  make dev-web            - Web app (next dev) on port $(WEB_HOST_PORT)"
 	@echo "  make dev-kill           - Kill whatever listens on $(WEB_HOST_PORT), $(API_HOST_PORT) and 4040"
 	@echo "  make dev-tunnel         - ngrok tunnel from NGROK_DOMAIN to localhost:$(API_HOST_PORT)"
@@ -113,6 +114,9 @@ dev-preflight:
 		fi; \
 	done
 	@echo "✅ Ports $(WEB_HOST_PORT), $(API_HOST_PORT) are free"
+
+dev-db:
+	@./scripts/worktree/dev_db.sh
 
 # Through make rather than `pnpm dev:web` directly: only the Makefile has read
 # the root .env that says which port this checkout owns.
