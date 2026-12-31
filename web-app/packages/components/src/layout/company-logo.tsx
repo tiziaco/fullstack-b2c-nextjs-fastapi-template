@@ -21,10 +21,10 @@ export function CompanyLogo({ src, alt = "Logo", text }: CompanyLogoProps) {
             alt={alt}
             width={44}
             height={32}
-            // Collapsed, the sidebar toggle takes the mark's place while the header
-            // (AppSidebar's group/header) is hovered, the toggle has keyboard focus, or
-            // the device cannot hover.
-            className="h-8 w-11 max-w-none shrink-0 object-contain group-data-[collapsible=icon]:group-hover/header:invisible group-data-[collapsible=icon]:group-has-[button:focus-visible]/header:invisible [@media(hover:none)]:group-data-[collapsible=icon]:invisible"
+            // Collapsed, the sidebar toggle (in AppSidebar's group/header) takes the
+            // mark's place while it is hovered or has keyboard focus, or when the device
+            // cannot hover.
+            className="h-8 w-11 max-w-none shrink-0 object-contain group-data-[collapsible=icon]:group-has-[button[data-hovered]]/header:invisible group-data-[collapsible=icon]:group-has-[button:focus-visible]/header:invisible [@media(hover:none)]:group-data-[collapsible=icon]:invisible"
           />
           <span className="truncate text-sm font-bold tracking-widest text-brand group-data-[collapsible=icon]:hidden">
             {text}

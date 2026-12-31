@@ -49,6 +49,24 @@ describe("AppSidebar toggle", () => {
     ).toBeInTheDocument()
   })
 
+  // data-hovered swaps the logo mark for the button. The click that collapses
+  // leaves the pointer where it was, so it must not count as pointing at the mark.
+  it("does not count as hovered after the click that collapses", async () => {
+    renderSidebar()
+    const toggle = screen.getByRole("button", { name: "Collapse sidebar" })
+
+    await userEvent.hover(toggle)
+    expect(toggle).toHaveAttribute("data-hovered")
+
+    await userEvent.click(toggle)
+    expect(sidebarState()).toBe("collapsed")
+    expect(toggle).not.toHaveAttribute("data-hovered")
+
+    await userEvent.unhover(toggle)
+    await userEvent.hover(toggle)
+    expect(toggle).toHaveAttribute("data-hovered")
+  })
+
   it("is reachable with Tab", async () => {
     renderSidebar()
 
