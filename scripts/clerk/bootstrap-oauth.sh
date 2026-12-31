@@ -47,8 +47,9 @@ OAUTH_APP_NAME="${CLERK_OAUTH_APP_NAME:-B2C Template Swagger Docs}"
 
 # Must match swagger_ui_oauth2_redirect_url in app/main.py, which FastAPI serves
 # at /oauth2-redirect. Clerk rejects the whole authorize request when the
-# redirect_uri is not registered verbatim, host and port included.
-REDIRECT_URI="${CLERK_OAUTH_REDIRECT_URI:-http://localhost:8100/oauth2-redirect}"
+# redirect_uri is not registered verbatim, host and port included — hence
+# API_HOST_PORT, which a worktree or a second checkout moves off 4904.
+REDIRECT_URI="${CLERK_OAUTH_REDIRECT_URI:-http://localhost:${API_HOST_PORT:-4904}/oauth2-redirect}"
 
 # Must cover the scopes app/api/dependencies/authentication.py declares on
 # OAuth2AuthorizationCodeBearer. Clerk's own default is just "profile email", so
@@ -85,6 +86,12 @@ EXISTING="$(api /oauth_applications \
 if [ -n "$EXISTING" ]; then
   APP_JSON="$EXISTING"
   echo "    reusing $(jq -r '.id' <<< "$APP_JSON")"
+  # Added to the registered ones, never replacing them: every checkout shares this client.
+  if ! jq -e --arg u "$REDIRECT_URI" '.redirect_uris | index($u)' <<< "$APP_JSON" > /dev/null; then
+    APP_JSON="$(api "/oauth_applications/$(jq -r '.id' <<< "$APP_JSON")" -X PATCH \
+      -d "$(jq -c --arg u "$REDIRECT_URI" '{redirect_uris: ((.redirect_uris // []) + [$u])}' <<< "$APP_JSON")")"
+    echo "    registered redirect URI $REDIRECT_URI"
+  fi
 else
   echo "==> 2/3 Creating the OAuth application"
   BODY="$(jq -n \
