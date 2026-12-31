@@ -13,12 +13,7 @@ export const metadata: Metadata = {
   description:
     "Template App is a B2C application template — Clerk authentication, a role-gated FastAPI backend, and a generated API contract, ready to be built on.",
   icons: {
-    icon: [
-      { url: "/icons/favicon.ico", sizes: "any", type: "image/x-icon" },
-      { url: "/icons/favicon-16x16.ico", sizes: "16x16", type: "image/x-icon" },
-      { url: "/icons/favicon-32x32.ico", sizes: "32x32", type: "image/x-icon" },
-    ],
-    apple: [{ url: "/icons/favicon-ios-57x57.ico", sizes: "57x57" }],
+    icon: [{ url: "/icons/favicon.ico", sizes: "any", type: "image/x-icon" }],
   },
 }
 

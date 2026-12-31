@@ -199,6 +199,20 @@ API-aware pieces. That is also the promotion mechanism — `SettingsDialog` move
 `footerSlot`. Prefer that over importing `@app/auth` or `@app/api-client` into
 `packages/components`.
 
+### Dashboard Shell
+
+- **Wrap every page and `loading.tsx` in `PageContainer`** (`@app/components/layout/page-container`).
+  The layout adds no padding, so a full-bleed page can skip it
+- Sidebar rows use `SidebarMenuButton size="md"`; the user panel uses `lg`
+- A nav entry stays active on the pages under it (`isActivePath`); when entries nest, only the
+  most specific one is active
+- A sidebar row that navigates passes its link as `render={<Link />}`. A link inside the button
+  leaves the row's padding dead to clicks
+- `(dashboard)/layout.tsx` reads the `sidebar_state` cookie so a collapsed sidebar renders collapsed
+  on the server. That makes every page in the group dynamic
+- Colours: `--brand`, `--sidebar-active`, `--sidebar-active-foreground` in
+  `packages/ui/src/styles/globals.css`, set for light and dark
+
 ### Server vs Client Components
 
 - Default to **Server Components**
@@ -210,7 +224,7 @@ API-aware pieces. That is also the promotion mechanism — `SettingsDialog` move
 - **Clerk** handles auth — no login/register endpoints to build
 - Client components: `useAppAuth()` from `@app/auth` — never `useUser()` / `useAuth()` directly. Server components: `currentUser()`
 - **Where the auth check goes:** where private data is read. Here that is FastAPI, on every request. `proxy.ts` only redirects signed-out visitors early; it is not the security boundary
-  - A page that loads its data through the generated API hooks needs no check of its own. Its HTML holds no private data, and a check would make a static page dynamic for nothing
+  - A page that loads its data through the generated API hooks needs no check of its own. Its HTML holds no private data, so there is nothing for a check to protect
   - A page that renders private data on the server, and any route handler or server action that is not deliberately public, starts with `await auth.protect()` from `@clerk/nextjs/server`. The proxy does not reliably cover these: its matcher skips paths ending in `.csv`, `.html` and the like, and a server action is called by ID, not by path. The template has none today
 - Use embedded Clerk components (custom routes), not hosted Account Portal
 
@@ -336,6 +350,7 @@ toast.error(String(error.body))
 - Placing `DropdownMenuLabel` outside `DropdownMenuGroup`
 - Creating new components in `apps/` that belong in `packages/ui` or `packages/components`
 - Returning `null` from loading states
+- Adding a dashboard page without `PageContainer` — its content touches the sidebar and the window edge
 - Using wrong skeleton colors inside sidebars
 - Forgetting `"use client"` on components with hooks or event handlers
 - Setting `CLERK_JWT_ISSUER_DOMAIN` and expecting it to do something — nothing reads it. The issuer that anchors token validation is the **server's** `CLERK_ISSUER` (`server/app/core/config.py`, `AuthSettings`); the app only needs the publishable key and the sign-in/sign-up URLs

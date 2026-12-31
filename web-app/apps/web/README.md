@@ -118,8 +118,9 @@ Two files carry the visual identity — swap them for your own:
 | `public/images/logo-small.png` | the sidebar mark, via `logoSrc` on `AppSidebar` (`@app/components`, `packages/components/src/layout/company-logo.tsx`) |
 | `public/icons/favicon.ico` | the browser tab, via `metadata.icons` in `src/app/layout.tsx` |
 
-The accompanying `logoAlt` and `metadata.title` strings live in
-`src/app/(dashboard)/layout.tsx` and `src/app/layout.tsx`.
+The accompanying `logoText`, `logoAlt` and `metadata.title` strings live in
+`src/app/(dashboard)/layout.tsx` and `src/app/layout.tsx`. The brand colour is `--brand` in
+`packages/ui/src/styles/globals.css`.
 
 ---
 

@@ -46,7 +46,7 @@ export function UserDetailsPanel({
     return (
       <SidebarMenuItem>
         <SidebarMenuButton size="lg">
-          <Skeleton className="h-8 w-8 rounded-full bg-sidebar-accent" />
+          <Skeleton className="h-8 w-8 shrink-0 rounded-full bg-sidebar-accent" />
           <div className="grid flex-1 text-left text-sm leading-tight">
             <Skeleton className="h-4 w-24 mb-1 bg-sidebar-accent" />
             <Skeleton className="h-3 w-28 bg-sidebar-accent" />
@@ -66,7 +66,7 @@ export function UserDetailsPanel({
           render={
             <SidebarMenuButton
               size="lg"
-              className="cursor-pointer data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
+              className="cursor-pointer data-popup-open:bg-sidebar-accent data-popup-open:text-sidebar-accent-foreground"
             />
           }
         >
@@ -89,7 +89,7 @@ export function UserDetailsPanel({
           <ChevronsUpDown className="ml-auto size-4" />
         </DropdownMenuTrigger>
         <DropdownMenuContent
-          className="w-(--radix-dropdown-menu-trigger-width) min-w-56 rounded-lg"
+          className="min-w-56"
           side={isMobile ? "bottom" : "top"}
           align="end"
           sideOffset={4}

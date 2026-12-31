@@ -53,14 +53,16 @@ In `web-app/apps/web/`:
 | What | Where |
 |---|---|
 | Browser tab title, meta description | `src/app/layout.tsx` → `export const metadata` |
-| Sidebar logo alt text | `src/app/(dashboard)/layout.tsx` → `logoAlt` |
+| Sidebar name and logo alt text | `src/app/(dashboard)/layout.tsx` → `logoText`, `logoAlt` |
+| Brand colour (sidebar name, active row) | `web-app/packages/ui/src/styles/globals.css` → `--brand` and `--sidebar-active-foreground`, in both `:root` and `.dark` |
 | Sidebar mark | `public/images/logo-small.png` |
 | Favicon | `public/icons/favicon.ico` |
 | Sidebar nav items | `src/lib/hub-nav.ts` → `HUB_NAV` |
 | Error toast copy | `web-app/packages/core/src/constants/messages.ts` → `messages.toasts` |
 
-The two image files are the only branding a text search cannot find. They are rendered
-through `packages/components/src/layout/company-logo.tsx`.
+The two image files are the only branding a text search cannot find.
+`packages/components/src/layout/company-logo.tsx` fits the mark into a 44×32px box, so any
+shape works; `src/app/layout.tsx` links the favicon.
 
 ## 3. Docker, Compose and deploy identity
 
