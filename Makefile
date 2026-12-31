@@ -1,4 +1,4 @@
-.PHONY: help dev-preflight dev-web dev-kill dev-tunnel check check-server check-web test-web gen-contract check-contract deploy-check clerk-bootstrap-env clerk-bootstrap-oauth clerk-pull-config clerk-apply-config clerk-check-config clerk-seed-users docker-build docker-build-web docker-build-api docker-run docker-run-core docker-run-db docker-migrate docker-migrate-status docker-stop docker-logs docker-logs-core clean rebuild rebuild-core
+.PHONY: help dev-preflight dev-web dev-kill dev-tunnel worktree-new worktree-setup test-scripts check check-server check-web test-web gen-contract check-contract deploy-check clerk-bootstrap-env clerk-bootstrap-oauth clerk-pull-config clerk-apply-config clerk-check-config clerk-seed-users docker-build docker-build-web docker-build-api docker-run docker-run-core docker-run-db docker-migrate docker-migrate-status docker-stop docker-logs docker-logs-core clean rebuild rebuild-core
 
 DOCKER_COMPOSE ?= docker-compose
 COMPOSE_FILE ?= docker-compose.dev.yml
@@ -43,11 +43,17 @@ help:
 	@echo "  make dev-kill           - Kill whatever listens on $(WEB_HOST_PORT), $(API_HOST_PORT) and 4040"
 	@echo "  make dev-tunnel         - ngrok tunnel from NGROK_DOMAIN to localhost:$(API_HOST_PORT)"
 	@echo ""
+	@echo "Parallel worktrees (the worktrees skill):"
+	@echo "  make worktree-new NAME=<name> [BRANCH=<branch>] [PROMOTE=1]"
+	@echo "                          - Create .claude/worktrees/<name> on BRANCH (default feat/<name>) and set it up"
+	@echo "  make worktree-setup     - In a linked worktree: env files, its own ports, deps; main's database"
+	@echo ""
 	@echo "Checks:"
 	@echo "  make check              - Lint and format-check both sides (what the pre-push hook runs)"
 	@echo "  make check-server       - ruff check + ruff format --check"
 	@echo "  make check-web          - pnpm lint + pnpm format:check"
 	@echo "  make test-web           - Vitest unit and component tests (web-app)"
+	@echo "  make test-scripts       - Tests of scripts/worktree (no Docker)"
 	@echo ""
 	@echo "Contract:"
 	@echo "  make gen-contract       - Re-export openapi.json and regenerate the typed API client"
@@ -149,6 +155,15 @@ dev-tunnel:
 	@echo "🌐 Tunnelling https://$(NGROK_DOMAIN) -> localhost:$(API_HOST_PORT)"
 	@ngrok http $(API_HOST_PORT) --url=https://$(NGROK_DOMAIN) --authtoken $(NGROK_AUTHTOKEN)
 
+# A linked git worktree runs on its own ports and shares the main checkout's
+# database after setup; it has its own stack after init. The logic is in
+# scripts/worktree/lib.sh.
+worktree-new:
+	@./scripts/worktree/new.sh "$(NAME)" "$(BRANCH)" "$(PROMOTE)"
+
+worktree-setup:
+	@./scripts/worktree/setup.sh
+
 # Read-only checks: nothing here rewrites a file. `make format` (server) and
 # `pnpm format` (web-app) are the fixers. The pre-push hook runs the side
 # whose files changed; run `make check` by hand to run both.
@@ -169,6 +184,9 @@ check-web:
 # process. vitest.config.mts pins NODE_ENV=test for every entry point instead.
 test-web:
 	@cd web-app && pnpm -s test
+
+test-scripts:
+	@./scripts/worktree/test.sh
 
 # The OpenAPI spec and the generated API client are committed artifacts. This
 # regenerates both and fails if the committed versions are stale.
