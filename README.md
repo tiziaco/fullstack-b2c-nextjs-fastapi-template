@@ -85,7 +85,7 @@ ripping out first.
 │   └── pyproject.toml             # Deps AND the service's public identity
 ├── web-app/                       # Next.js monorepo (pnpm workspaces)
 │   ├── apps/
-│   │   └── web/                    # The application (port 3000)
+│   │   └── web/                    # The application (port 4900 in main)
 │   └── packages/
 │       ├── api-client/            # @app/api-client — generated from openapi.json
 │       ├── auth/                  # @app/auth — AuthProvider, useAppAuth(), Role, getUserRole()
@@ -94,7 +94,7 @@ ripping out first.
 │       └── components/            # @app/components — composed app chrome
 ├── docs/                          # Setup guides, deploy notes
 ├── infra/                         # Prometheus + Grafana config
-├── scripts/                       # gen-contract, check-contract, verify-infra, deploy-check
+├── scripts/                       # gen-contract, check-contract, verify-infra, deploy-check, worktree/
 ├── docker-compose.dev.yml         # Development stack
 └── docker-compose.prod.yml        # Staging AND production (switched by APP_ENV)
 ```
@@ -240,41 +240,48 @@ Services will be available at:
 
 | Service | URL |
 |---|---|
-| Web app | http://localhost:3000 |
-| API server | http://localhost:8100 |
-| API docs (Swagger) | http://localhost:8100/docs |
-| Prometheus | http://localhost:9090 |
-| Grafana | http://localhost:3001 |
-| cAdvisor | http://localhost:8080 |
-| PostgreSQL | localhost:5434 |
+| Web app | http://localhost:4900 |
+| API server | http://localhost:4904 |
+| API docs (Swagger) | http://localhost:4904/docs |
+| Prometheus | http://localhost:4908 |
+| Grafana | http://localhost:4907 |
+| cAdvisor | http://localhost:4909 |
+| PostgreSQL | localhost:4906 |
 
 ### Frontend Development (local)
 
-From `web-app/`:
+From the repo root, with the env files in place:
 
 ```bash
-# Install all workspace dependencies
-pnpm install
-
-# Run the web app
-pnpm dev:web    # http://localhost:3000
-
-# Copy and fill env file before starting
-cp apps/web/.env.example apps/web/.env.local
+(cd web-app && pnpm install)   # once
+make dev-db                    # Postgres in Docker, migrated
+make -C server dev             # http://localhost:4904
+make dev-web                   # http://localhost:4900, in another terminal
 ```
 
 > **The Docker and native paths are mutually exclusive.** They collide on host ports
-> **3000 and 8100**, which the Compose services publish, and on the single static
+> **4900 and 4904**, which the Compose services publish, and on the single static
 > `NGROK_DOMAIN`, claimed by both the `ngrok` compose service and `make dev-tunnel`. Stop
 > one before starting the other. `make dev-preflight` checks the ports and fails with a
 > pointer rather than letting the servers die on a bind error.
 
-Running natively also means migrations are **not** applied for you the way the Docker
-`migrate` service does it — run `make migrate ENV=development` from `server/`.
+Running natively, `make dev-db` applies the migrations that the `migrate` service applies in
+Docker. Run it again after pulling a new one.
 
 For Clerk webhook work, `make dev-tunnel` exposes the local API at `https://$NGROK_DOMAIN`.
 Run the Make target rather than `ngrok` directly — it passes `--authtoken` explicitly, for
 the reason set out in [`docs/setup/clerk-webhooks.md`](docs/setup/clerk-webhooks.md).
+
+### Several branches at once
+
+```bash
+make worktree-new NAME=feed   # .claude/worktrees/feed, on ports 4910 and 4914
+```
+
+Each git worktree runs beside the main checkout on its own web and API ports. It uses the
+main checkout's database until `make worktree-init` gives it its own, empty or with a copy of
+main's data (`COPY_DATA=1`). `make worktree-clean` removes what it started. [Orca](orca.yaml)
+runs setup and cleanup by itself. Details: [the `worktrees` skill](.claude/skills/worktrees/SKILL.md).
 
 ---
 
@@ -292,6 +299,7 @@ pnpm type-check        # tsc --noEmit across the workspace
 
 # Repo-level checks
 make check-contract              # committed API artifacts match the routes
+make test-scripts                # the worktree scripts, no Docker needed
 bash scripts/verify-infra.sh     # layout, identifiers, compose validity
 ```
 

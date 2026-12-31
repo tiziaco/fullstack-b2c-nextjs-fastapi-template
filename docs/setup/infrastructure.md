@@ -34,13 +34,39 @@ the root `.env`, not in addition to it.
 | `NGROK_DOMAIN` | Your reserved ngrok domain, for Clerk webhook delivery |
 | `NGROK_AUTHTOKEN` | ngrok authtoken. See [`clerk-webhooks.md`](./clerk-webhooks.md). |
 
-Two more are honoured but **not in `.env.example`**, because the defaults are usually
-right. Add them only on a machine where the defaults collide:
+And the host ports. All are host-side only: inside Docker the web app listens on 3000, the
+server on 8000 and `db` on 5432 whatever these say, so healthchecks, the Prometheus target and
+`server:8000` are unaffected.
 
-| Variable | Default | Why you would set it |
+| Variable | Default | Publishes |
 |---|---|---|
-| `API_HOST_PORT` | `8100` | 8000 is what every other FastAPI project on the machine also wants. Host-side only — the container still listens on 8000, so the healthcheck, the Prometheus target and `server:8000` are unaffected. |
-| `POSTGRES_HOST_PORT` | `5434` | 5432 collides with a local Postgres. Host-side only; on the compose network `db` is always 5432. |
+| `WEB_HOST_PORT` | `4900` | The web app |
+| `API_HOST_PORT` | `4904` | The API |
+| `GRAFANA_HOST_PORT`, `PROMETHEUS_HOST_PORT`, `CADVISOR_HOST_PORT` | `4907`, `4908`, `4909` | Monitoring (§2) |
+
+Postgres is the exception: its host port is `POSTGRES_PORT` (4906) in
+`server/.env.development`, because the native server connects to it. The Makefile hands the
+same value to Compose.
+
+A linked worktree moves web, API and Postgres by 10 per slot: the
+[`worktrees` skill](../../.claude/skills/worktrees/SKILL.md).
+
+### Upgrading an existing checkout
+
+The defaults used to be 3000 (web), 8100 (API) and 5434 (Postgres, as `POSTGRES_HOST_PORT`).
+Stop the stack with `make docker-stop` **before** pulling, then pick one:
+
+- **Keep the old ports.** In `.env`, set `WEB_HOST_PORT=3000` and `API_HOST_PORT=8100`. Your
+  other env files already match.
+- **Move to the new ones.** In `server/.env.development`, set `POSTGRES_PORT=4906` and
+  `ALLOWED_ORIGINS='["http://localhost:4900", "http://localhost:4904"]'`. In
+  `web-app/apps/web/.env.local`, set `NEXT_PUBLIC_API_URL=http://localhost:4904`. Then run
+  `make docker-build-web`, and `make clerk-bootstrap-oauth` if you use Swagger's Authorize
+  button.
+
+Either way, delete `POSTGRES_HOST_PORT` if you had set it, copying its value to `POSTGRES_PORT`
+to keep that port. **Leave `COMPOSE_PROJECT_NAME` as it was, unset included.** It names the
+database volume, so a new value starts an empty database.
 
 ---
 
@@ -50,9 +76,9 @@ Started by `make docker-run`, **not** by `make docker-run-core`.
 
 | Service | URL | Role |
 |---|---|---|
-| Prometheus | http://localhost:9090 | Scrapes and stores metrics |
-| Grafana | http://localhost:3001 | Dashboards (container port 3000) |
-| cAdvisor | http://localhost:8080 | Per-container CPU, memory, network, disk |
+| Prometheus | http://localhost:4908 | Scrapes and stores metrics |
+| Grafana | http://localhost:4907 | Dashboards (container port 3000) |
+| cAdvisor | http://localhost:4909 | Per-container CPU, memory, network, disk |
 
 Grafana signs in as **`admin`** with the password from `GRAFANA_ADMIN_PASSWORD`.
 Self-signup is off (`GF_USERS_ALLOW_SIGN_UP=false`). Dashboards you edit in the UI persist
@@ -162,6 +188,6 @@ is where to narrow or widen it.
 | Grafana loads, every panel empty | Prometheus cannot reach `server:8000`. Check the server container is up and on `app-network`. |
 | Some panels populated, others empty | Label contract broken — instrumentation options changed (§2). |
 | Grafana rejects `admin`/`admin` | The username is `admin`; the password is whatever `GRAFANA_ADMIN_PASSWORD` is set to in the root `.env`. |
-| Port 5432 or 8000 already allocated | Set `POSTGRES_HOST_PORT` / `API_HOST_PORT` in the root `.env` (§1). |
+| Port already allocated | Another checkout or project has it. Change that port (§1); in a worktree, re-run `make worktree-setup`. |
 | Dashboards vanished after `make clean` | `clean` removes volumes, including `grafana-storage`. Commit dashboards to `infra/grafana/dashboards/json/`. |
 | Metrics work locally, absent in prod | Expected — the prod compose file ships no monitoring stack (§3). |

@@ -9,7 +9,7 @@ pnpm monorepo containing one Next.js 16 application backed by a shared UI packag
 ```
 web-app/
 ├── apps/
-│   └── web/                # The application (port 3000)
+│   └── web/                # The application (port 4900 in main)
 └── packages/
     ├── api-client/        # Generated API client from the OpenAPI spec (packages/api-client)
     ├── auth/              # AuthProvider, useAppAuth(), Role enum, getUserRole() (packages/auth)
@@ -61,7 +61,7 @@ Run from `web-app/`:
 ```bash
 pnpm install               # install all workspace dependencies
 
-pnpm dev:web                # web → http://localhost:3000
+make -C .. dev-web          # web → WEB_HOST_PORT, 4900 in main (plain `pnpm dev:web` starts on 3000)
 
 pnpm build                 # build all apps
 pnpm type-check            # TypeScript check across workspace

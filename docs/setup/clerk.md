@@ -146,7 +146,7 @@ it from there.
 > configured. Confirm which key is actually live with:
 >
 > ```bash
-> curl -s http://localhost:3000/sign-in | grep -o 'pk_test_[A-Za-z0-9]*' | head -1
+> curl -s http://localhost:4900/sign-in | grep -o 'pk_test_[A-Za-z0-9]*' | head -1
 > ```
 
 **By hand:** Dashboard → API keys.
@@ -171,7 +171,7 @@ The web app — `web-app/apps/web/.env.local`:
 | `NEXT_PUBLIC_CLERK_SIGN_UP_URL` | `/sign-up` |
 | `NEXT_PUBLIC_CLERK_SIGN_IN_FALLBACK_REDIRECT_URL` | `/home` |
 | `NEXT_PUBLIC_CLERK_SIGN_UP_FALLBACK_REDIRECT_URL` | `/home` |
-| `NEXT_PUBLIC_API_URL` | `http://localhost:8100` in dev |
+| `NEXT_PUBLIC_API_URL` | `http://localhost:4904` in dev |
 
 None of these are read by application code. The Clerk SDK picks them up from the
 environment itself — `mergeNextClerkPropsWithEnv` in `@clerk/nextjs` maps each one onto
@@ -205,7 +205,7 @@ So the web app's origin must be listed, per environment:
 
 ```bash
 # JSON array — see the warning below
-ALLOWED_ORIGINS=["http://localhost:3000"]
+ALLOWED_ORIGINS=["http://localhost:4900"]
 ```
 
 > **It must be a JSON array.** `ALLOWED_ORIGINS` is a `List[str]`, and pydantic-settings
@@ -243,7 +243,7 @@ Two values the script sets deliberately, rather than taking Clerk's defaults:
 | Field | Value | Why |
 |---|---|---|
 | `scopes` | `openid profile email offline_access` | Must cover what `OAuth2AuthorizationCodeBearer` declares in `app/api/dependencies/authentication.py`. Clerk's default is only `profile email`. |
-| `redirect_uris` | `http://localhost:8100/oauth2-redirect` | Must match `swagger_ui_oauth2_redirect_url` in `app/main.py` verbatim, host and port included. Override with `CLERK_OAUTH_REDIRECT_URI`. |
+| `redirect_uris` | `http://localhost:4904/oauth2-redirect` | Must match `swagger_ui_oauth2_redirect_url` in `app/main.py` verbatim, host and port included. The port is this checkout's `API_HOST_PORT`; a re-run from a worktree adds that one's. Override with `CLERK_OAUTH_REDIRECT_URI`. |
 
 **By hand:** Dashboard → OAuth applications → create a public client (PKCE, no secret),
 register the redirect URI above, then copy three values across:

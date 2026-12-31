@@ -10,7 +10,7 @@ All commands below run from `server/`. For the full Docker stack, use root `make
 
 ```bash
 make install          # pip install uv + uv sync
-make dev              # dev server on :8100 (hot reload, APP_ENV=development)
+make dev              # dev server on API_HOST_PORT, 4904 in main (hot reload, APP_ENV=development)
 make staging          # uvicorn in staging env
 make prod             # uvicorn in production env
 ```
@@ -35,9 +35,9 @@ tree. Production runs from `docker-compose.prod.yml`, via the root `Makefile`.
 
 `docker-logs-server` and `docker-stop-server` delegate to
 `scripts/logs-docker.sh` and `scripts/stop-docker.sh`, which address the
-Compose *service* rather than a container name — `docker-compose.dev.yml` pins
-`container_name: server` while the prod file does not, so the name is Compose's
-to resolve.
+Compose *service* rather than a container name, which is Compose's to choose:
+every promoted worktree runs its own `server`. In a light worktree these targets
+refuse, and so does Alembic (root `CLAUDE.md`, **Parallel worktrees**).
 
 ### Database Migrations (Alembic)
 

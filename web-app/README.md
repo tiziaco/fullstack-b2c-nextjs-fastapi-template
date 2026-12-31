@@ -8,7 +8,7 @@ component library and one generated API client.
 ```
 web-app/
 ├── apps/
-│   └── web/                # The application (port 3000)
+│   └── web/                # The application (port 4900 in the main checkout)
 └── packages/
     ├── api-client/        # @app/api-client — generated API client from the OpenAPI spec
     ├── auth/              # @app/auth — AuthProvider, useAppAuth(), Role enum, getUserRole()
@@ -44,14 +44,14 @@ NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=...
 CLERK_SECRET_KEY=...
 NEXT_PUBLIC_CLERK_SIGN_IN_URL=/sign-in
 NEXT_PUBLIC_CLERK_SIGN_UP_URL=/sign-up
-NEXT_PUBLIC_API_URL=http://localhost:8100
+NEXT_PUBLIC_API_URL=http://localhost:4904
 ```
 
 ## Development Commands
 
 ```bash
 # From web-app/
-pnpm dev:web         # the app at http://localhost:3000
+make -C .. dev-web   # the app at http://localhost:4900 (plain `pnpm dev:web` starts on 3000)
 pnpm build           # production build for all apps
 pnpm type-check      # TypeScript check across all packages
 ```

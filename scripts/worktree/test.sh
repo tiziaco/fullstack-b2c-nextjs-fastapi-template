@@ -487,7 +487,7 @@ t_upsert_edges() {
 
 # ── Runner ───────────────────────────────────────────────────────────────────
 if [ $# -gt 0 ]; then CASES="$*"; else CASES="$(declare -F | sed -n 's/^declare -f t_//p')"; fi
-# Cases share nothing, so they run in batches of JOBS. One that opens a listener
+# Cases share nothing, so JOBS of them run at a time. One that opens a listener
 # calls use_ports first: on the common 249xx ports it would make another case
 # skip a slot.
 JOBS=8
@@ -496,11 +496,13 @@ run_case() {
   ( set -e; make_repo "$1"; "t_$1" ) > "$TMP/$1.out" 2>&1
   echo $? > "$TMP/$1.rc"
 }
-n=0
+# A rolling pool through named-pipe tokens: bash 3.2 has no `wait -n`, and fixed
+# batches would each wait for their slowest case.
+mkfifo "$TMP/pool" && exec 9<> "$TMP/pool" && rm "$TMP/pool"
+for _ in $(seq 1 "$JOBS"); do echo >&9; done
 for c in $CASES; do
-  run_case "$c" &
-  n=$((n + 1))
-  [ $((n % JOBS)) -ne 0 ] || wait
+  read -r -u 9 _
+  { run_case "$c"; echo >&9; } &
 done
 wait
 

@@ -24,10 +24,10 @@ too.
 ## The base URL trap
 
 `NEXT_PUBLIC_API_URL` is the **browser's** view of the API. In dev it is
-`http://localhost:8100` (`docker-compose.dev.yml:11`, `apps/web/.env.example:2`) — the port Compose
+`http://localhost:4904` (`docker-compose.dev.yml:14`, `apps/web/.env.example:2`) — the port Compose
 publishes to the host.
 
-Server-side code running **inside the web container** resolves `localhost:8100` to the web container
+Server-side code running **inside the web container** resolves `localhost:4904` to the web container
 itself, not to the API. The request fails with a connection error that looks nothing like a config
 problem.
 
@@ -35,7 +35,7 @@ Container-internal traffic must address the service by its Compose name. `API_IN
 this: both Compose files set it on the `web` service, defaulting to `http://server:8000`. It is
 unset on the native path, hence the fallback in the example below.
 
-This does not bite on the native path (`Dev: All`), where the API really is on `localhost:8100`.
+This does not bite on the native path (`Dev: All`), where the API really is on `localhost:4904`.
 That asymmetry is what makes it easy to ship broken.
 
 Read `NEXT_PUBLIC_*` on the server only when you have confirmed the address is right from inside the
