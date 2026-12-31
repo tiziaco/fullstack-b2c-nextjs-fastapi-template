@@ -1,4 +1,4 @@
-.PHONY: help dev-preflight dev-web dev-kill dev-tunnel worktree-new worktree-setup test-scripts check check-server check-web test-web gen-contract check-contract deploy-check clerk-bootstrap-env clerk-bootstrap-oauth clerk-pull-config clerk-apply-config clerk-check-config clerk-seed-users docker-build docker-build-web docker-build-api docker-run docker-run-core docker-run-db docker-migrate docker-migrate-status docker-stop docker-logs docker-logs-core clean rebuild rebuild-core
+.PHONY: help dev-preflight dev-web dev-kill dev-tunnel worktree-new worktree-setup worktree-init test-scripts check check-server check-web test-web gen-contract check-contract deploy-check clerk-bootstrap-env clerk-bootstrap-oauth clerk-pull-config clerk-apply-config clerk-check-config clerk-seed-users docker-build docker-build-web docker-build-api docker-run docker-run-core docker-run-db docker-migrate docker-migrate-status docker-stop docker-logs docker-logs-core clean rebuild rebuild-core
 
 DOCKER_COMPOSE ?= docker-compose
 COMPOSE_FILE ?= docker-compose.dev.yml
@@ -47,6 +47,7 @@ help:
 	@echo "  make worktree-new NAME=<name> [BRANCH=<branch>] [PROMOTE=1]"
 	@echo "                          - Create .claude/worktrees/<name> on BRANCH (default feat/<name>) and set it up"
 	@echo "  make worktree-setup     - In a linked worktree: env files, its own ports, deps; main's database"
+	@echo "  make worktree-init      - In a linked worktree: promote it to its own database (before a migration, or for Docker)"
 	@echo ""
 	@echo "Checks:"
 	@echo "  make check              - Lint and format-check both sides (what the pre-push hook runs)"
@@ -163,6 +164,9 @@ worktree-new:
 
 worktree-setup:
 	@./scripts/worktree/setup.sh
+
+worktree-init:
+	@./scripts/worktree/init.sh
 
 # Read-only checks: nothing here rewrites a file. `make format` (server) and
 # `pnpm format` (web-app) are the fixers. The pre-push hook runs the side

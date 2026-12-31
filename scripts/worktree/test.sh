@@ -70,6 +70,24 @@ STUB
   cd "$REPO" || exit 1
 }
 
+use_ports() { # use_ports <block>: main's ports become <block>00, 04 and 06
+  printf 'WEB_HOST_PORT=%s00\nAPI_HOST_PORT=%s04\n' "$1" "$1" > "$REPO/.env"
+  echo "POSTGRES_PORT=$1""06" > "$REPO/server/.env.development"
+}
+
+listen() { # listen <port> [dir]: a process listening there; sets LISTENER
+  ( cd "${2:-/}" && exec python3 -c 'import socket,sys,time
+s = socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+s.bind(("127.0.0.1", int(sys.argv[1]))); s.listen(); time.sleep(30)' "$1" ) > /dev/null 2>&1 &
+  LISTENER=$!
+  local i
+  for i in $(seq 1 50); do
+    lsof -ti ":$1" -sTCP:LISTEN > /dev/null 2>&1 && return 0
+    sleep 0.1
+  done
+  fail "nothing listens on $1"
+}
+
 add_worktree() { git -C "$REPO" worktree add -q -b "wt-$1" "$CASE/work trees/$1"; WT="$CASE/work trees/$1"; }
 script() { local s=$1 wt=$2; shift 2; "$wt/scripts/worktree/$s.sh" "$@"; }
 
@@ -120,12 +138,11 @@ t_setup_follows_main() {
 }
 
 t_setup_skips_busy_port() {
-  python3 -c 'import socket,time; s=socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.bind(("127.0.0.1", 24914)); s.listen(); time.sleep(60)' &
-  local pid=$!
-  for _ in 1 2 3 4 5 6 7 8 9 10; do lsof -ti :24914 -sTCP:LISTEN > /dev/null 2>&1 && break; sleep 0.2; done
+  use_ports 251
+  listen 25114
   add_worktree a
   run script setup "$WT"
-  kill "$pid"
+  kill "$LISTENER"
   eq "$RC" 0 "exit code"
   eq "$(raw "$WT/.env" WORKTREE_SLOT)" 2 slot
 }
@@ -175,6 +192,62 @@ t_setup_symlinked_env() {
   eq "$(raw "$WT/.env" WORKTREE_SLOT)" 1 slot
 }
 
+# ── init.sh ──────────────────────────────────────────────────────────────────
+t_init_promotes() {
+  add_worktree a
+  ok script setup "$WT"
+  ok script init "$WT"
+  eq "$(raw "$WT/.env" WORKTREE_SLOT)" 1 slot
+  eq "$(raw "$WT/.env" WEB_HOST_PORT)" 24910 web
+  eq "$(raw "$WT/.env" COMPOSE_PROJECT_NAME)" myrepo-a project
+  eq "$(raw "$WT/server/.env.development" POSTGRES_PORT)" 24916 postgres
+  eq "$(raw "$WT/server/.env.development" WORKTREE_DB)" own db
+  # A later setup, which Orca or a person may run, must not demote it.
+  ok script setup "$WT"
+  eq "$(raw "$WT/server/.env.development" POSTGRES_PORT)" 24916 "postgres after setup"
+  eq "$(raw "$WT/server/.env.development" WORKTREE_DB)" own "db after setup"
+}
+
+t_init_after_rename() {
+  add_worktree a
+  ok script init "$WT"
+  git -C "$REPO" worktree move "$WT" "$CASE/work trees/b"
+  ok script init "$CASE/work trees/b"
+  eq "$(raw "$CASE/work trees/b/.env" COMPOSE_PROJECT_NAME)" myrepo-a project
+}
+
+t_init_name_taken() {
+  add_worktree a
+  echo myrepo-a_postgres-data > "$STUB/volumes"
+  ko script init "$WT"
+  has "$OUT" myrepo-a_postgres-data
+  eq "$(raw "$WT/server/.env.development" WORKTREE_DB)" shared db
+}
+
+t_init_name_used_by_worktree() {
+  add_worktree a
+  ok script init "$WT"
+  git -C "$REPO" worktree move "$WT" "$CASE/work trees/moved"
+  git -C "$REPO" worktree add -q -b other "$CASE/work trees/a"
+  ko script init "$CASE/work trees/a"
+  has "$OUT" "$CASE/work trees/moved"
+}
+
+t_init_no_slot_left() {
+  fill_slots
+  add_worktree tenth
+  ko script init "$WT"
+  has "$OUT" "no free slot"
+  eq "$(raw "$WT/server/.env.development" WORKTREE_DB)" shared db
+}
+
+t_init_in_main() { ko script init "$REPO"; has "$OUT" "main checkout"; }
+
+t_new_promoted() {
+  ok script new "$REPO" feed "" 1
+  eq "$(raw "$REPO/.claude/worktrees/feed/.env" COMPOSE_PROJECT_NAME)" myrepo-feed project
+}
+
 # ── new.sh ───────────────────────────────────────────────────────────────────
 t_new_light() {
   ok script new "$REPO" feed
@@ -201,14 +274,29 @@ t_upsert_edges() {
 
 # ── Runner ───────────────────────────────────────────────────────────────────
 if [ $# -gt 0 ]; then CASES="$*"; else CASES="$(declare -F | sed -n 's/^declare -f t_//p')"; fi
+# Cases share nothing, so they run in batches of JOBS. One that opens a listener
+# calls use_ports first: on the common 249xx ports it would make another case
+# skip a slot.
+JOBS=8
+run_case() {
+  # Not in an `if`: that would switch off `set -e` inside the case.
+  ( set -e; make_repo "$1"; "t_$1" ) > "$TMP/$1.out" 2>&1
+  echo $? > "$TMP/$1.rc"
+}
+n=0
+for c in $CASES; do
+  run_case "$c" &
+  n=$((n + 1))
+  [ $((n % JOBS)) -ne 0 ] || wait
+done
+wait
+
 passed=0; failed=0
 for c in $CASES; do
-  # Not in an `if`: that would switch off `set -e` inside the case.
-  ( set -e; make_repo "$c"; "t_$c" ) > "$TMP/out" 2>&1
-  if [ $? -eq 0 ]; then
+  if [ "$(cat "$TMP/$c.rc")" = 0 ]; then
     passed=$((passed + 1)); echo "PASS: $c"
   else
-    failed=$((failed + 1)); echo "FAIL: $c"; sed 's/^/    /' "$TMP/out" | tail -n 8
+    failed=$((failed + 1)); echo "FAIL: $c"; sed 's/^/    /' "$TMP/$c.out" | tail -n 8
   fi
 done
 echo
