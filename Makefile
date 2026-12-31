@@ -1,16 +1,19 @@
-.PHONY: help dev-preflight dev-tunnel check check-server check-web test-web gen-contract check-contract deploy-check clerk-bootstrap-env clerk-bootstrap-oauth clerk-pull-config clerk-apply-config clerk-check-config clerk-seed-users docker-build docker-build-web docker-build-api docker-run docker-run-core docker-run-db docker-migrate docker-migrate-status docker-stop docker-logs docker-logs-core clean rebuild rebuild-core
+.PHONY: help dev-preflight dev-web dev-kill dev-tunnel check check-server check-web test-web gen-contract check-contract deploy-check clerk-bootstrap-env clerk-bootstrap-oauth clerk-pull-config clerk-apply-config clerk-check-config clerk-seed-users docker-build docker-build-web docker-build-api docker-run docker-run-core docker-run-db docker-migrate docker-migrate-status docker-stop docker-logs docker-logs-core clean rebuild rebuild-core
 
 DOCKER_COMPOSE ?= docker-compose
 COMPOSE_FILE ?= docker-compose.dev.yml
-# Host port for postgres. 5432 collides with other projects on the same
-# machine, so it is overridable: set POSTGRES_HOST_PORT in the root .env.
-POSTGRES_HOST_PORT ?= 5434
-# Host port for the API server, for the same reason: 8000 is what every other
-# FastAPI/Django project on the machine also reaches for. Inside Docker the
-# server still listens on 8000 — this is only the host-side binding, so the
-# compose healthcheck, the prometheus target and `server:8000` are unaffected.
-# Overridable: set API_HOST_PORT in the root .env.
-API_HOST_PORT ?= 8100
+# Host ports sit in one 49xx block, clear of what other projects on the machine
+# reach for (3000, 5432, 8000, 8080, 9090). Each base ends in its own digit, so a
+# worktree slot (+10·N) owns one decade. These are host-side bindings only: inside
+# Docker the server still listens on 8000 and the web app on 3000, so the
+# healthcheck, the prometheus target and `server:8000` are unaffected. Overridable
+# in the root .env. Postgres (4906) is read from server/.env.<env> below.
+WEB_HOST_PORT ?= 4900
+API_HOST_PORT ?= 4904
+# Monitoring, published only by `make docker-run`, which runs only in main.
+GRAFANA_HOST_PORT ?= 4907
+PROMETHEUS_HOST_PORT ?= 4908
+CADVISOR_HOST_PORT ?= 4909
 ENV ?= development
 # Which server/.env.<env> `make deploy-check` runs the deploy stack against.
 DEPLOY_ENV ?= staging
@@ -28,10 +31,16 @@ CLERK_APP_NAME ?= B2C Template Dev
 -include web-app/apps/web/.env.local
 .EXPORT_ALL_VARIABLES:
 
+# Host port for postgres: the server's POSTGRES_PORT, read here because Compose
+# publishes db on it and only sees what this Makefile exports.
+POSTGRES_PORT := $(or $(shell sed -nE 's/^[[:space:]]*(export[[:space:]]+)?POSTGRES_PORT=[^0-9]*([0-9]+).*/\2/p' server/.env.$(or $(APP_ENV),development) 2>/dev/null | tail -n 1),4906)
+
 # Default target
 help:
 	@echo "Native Dev Commands (no Docker for the app processes):"
-	@echo "  make dev-preflight      - Check ports $(API_HOST_PORT)/3000 are free"
+	@echo "  make dev-preflight      - Check ports $(WEB_HOST_PORT)/$(API_HOST_PORT) are free"
+	@echo "  make dev-web            - Web app (next dev) on port $(WEB_HOST_PORT)"
+	@echo "  make dev-kill           - Kill whatever listens on $(WEB_HOST_PORT), $(API_HOST_PORT) and 4040"
 	@echo "  make dev-tunnel         - ngrok tunnel from NGROK_DOMAIN to localhost:$(API_HOST_PORT)"
 	@echo ""
 	@echo "Checks:"
@@ -84,16 +93,33 @@ help:
 # -sTCP:LISTEN matters: a bare `lsof -ti :PORT` also matches outbound
 # connections and dead CLOSED sockets, neither of which blocks a bind.
 dev-preflight:
-	@for port in $(API_HOST_PORT) 3000; do \
+	@for port in $(WEB_HOST_PORT) $(API_HOST_PORT); do \
 		pids=$$(lsof -ti :$$port -sTCP:LISTEN 2>/dev/null); \
 		if [ -n "$$pids" ]; then \
 			echo "❌ Port $$port is already in use (PIDs: $$pids)."; \
-			echo "   The Docker stack publishes 3000 and $(API_HOST_PORT) — run 'make docker-stop',"; \
-			echo "   or use the 'Dev: Kill All' task if a previous native run is still alive."; \
+			echo "   The Docker stack publishes $(WEB_HOST_PORT) and $(API_HOST_PORT) — run 'make docker-stop',"; \
+			echo "   or 'make dev-kill' if a previous native run is still alive."; \
 			exit 1; \
 		fi; \
 	done
-	@echo "✅ Ports $(API_HOST_PORT), 3000 are free"
+	@echo "✅ Ports $(WEB_HOST_PORT), $(API_HOST_PORT) are free"
+
+# Through make rather than `pnpm dev:web` directly: only the Makefile has read
+# the root .env that says which port this checkout owns.
+dev-web:
+	@cd web-app && PORT=$(WEB_HOST_PORT) pnpm dev:web
+
+# 4040 is dev-tunnel's ngrok inspector.
+dev-kill:
+	@for port in $(WEB_HOST_PORT) $(API_HOST_PORT) 4040; do \
+		pids=$$(lsof -ti :$$port -sTCP:LISTEN 2>/dev/null); \
+		if [ -n "$$pids" ]; then \
+			echo "Killing port $$port (PIDs: $$pids)"; \
+			echo "$$pids" | xargs kill -9; \
+		else \
+			echo "Port $$port: nothing running"; \
+		fi; \
+	done
 
 # Host-side tunnel. The compose `ngrok` service forwards to `server:8000`,
 # which only resolves on the compose network — hence a separate target.
@@ -225,12 +251,12 @@ docker-run:
 	@$(DOCKER_COMPOSE) -f $(COMPOSE_FILE) up -d
 	@echo ""
 	@echo "✅ Full stack is running!"
-	@echo "   Web App:             http://localhost:3000"
+	@echo "   Web App:             http://localhost:$(WEB_HOST_PORT)"
 	@echo "   Server:              http://localhost:$(API_HOST_PORT)"
-	@echo "   Prometheus:          http://localhost:9090"
-	@echo "   Grafana:             http://localhost:3001 (admin / GRAFANA_ADMIN_PASSWORD)"
-	@echo "   cAdvisor:            http://localhost:8080"
-	@echo "   Database:            localhost:$(POSTGRES_HOST_PORT)"
+	@echo "   Prometheus:          http://localhost:$(PROMETHEUS_HOST_PORT)"
+	@echo "   Grafana:             http://localhost:$(GRAFANA_HOST_PORT) (admin / GRAFANA_ADMIN_PASSWORD)"
+	@echo "   cAdvisor:            http://localhost:$(CADVISOR_HOST_PORT)"
+	@echo "   Database:            localhost:$(POSTGRES_PORT)"
 
 # Core stack - essential services only (no monitoring)
 # `migrate` is not in the service list because compose starts the full
@@ -242,9 +268,9 @@ docker-run-core:
 	@$(DOCKER_COMPOSE) -f $(COMPOSE_FILE) up -d web server db
 	@echo ""
 	@echo "✅ Core stack is running!"
-	@echo "   Web App:             http://localhost:3000"
+	@echo "   Web App:             http://localhost:$(WEB_HOST_PORT)"
 	@echo "   Server:              http://localhost:$(API_HOST_PORT)"
-	@echo "   Database:            localhost:$(POSTGRES_HOST_PORT)"
+	@echo "   Database:            localhost:$(POSTGRES_PORT)"
 
 # Database only - for local development
 # `--wait` blocks on the pg_isready healthcheck so callers that connect
@@ -266,7 +292,7 @@ docker-run-db:
 	APP_ENV=$(ENV) $(DOCKER_COMPOSE) -f $(COMPOSE_FILE) --env-file $$ENV_FILE up -d --wait db
 	@echo ""
 	@echo "✅ Database is running!"
-	@echo "   Database:            localhost:$(POSTGRES_HOST_PORT)"
+	@echo "   Database:            localhost:$(POSTGRES_PORT)"
 
 # Migrations
 # The `docker-run*` targets already apply migrations via the `migrate` service,
