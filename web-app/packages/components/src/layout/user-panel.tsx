@@ -46,7 +46,7 @@ export function UserDetailsPanel({
     return (
       <SidebarMenuItem>
         <SidebarMenuButton size="lg">
-          <Skeleton className="h-8 w-8 rounded-full bg-sidebar-accent" />
+          <Skeleton className="h-8 w-8 shrink-0 rounded-full bg-sidebar-accent" />
           <div className="grid flex-1 text-left text-sm leading-tight">
             <Skeleton className="h-4 w-24 mb-1 bg-sidebar-accent" />
             <Skeleton className="h-3 w-28 bg-sidebar-accent" />

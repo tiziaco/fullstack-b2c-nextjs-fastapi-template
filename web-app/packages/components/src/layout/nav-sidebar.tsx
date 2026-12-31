@@ -52,8 +52,6 @@ export function MenuNavigator({ items }: { items: NavItem[] }) {
               size="md"
               tooltip={item.title}
               isActive={isActive}
-              // Collapsed, centring would shift the icon 1.5px off the logo's column.
-              className="group-data-[collapsible=icon]:justify-start"
               render={
                 <Link
                   href={item.url}
