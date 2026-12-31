@@ -24,6 +24,12 @@ COMPOSE_FILE ?= ../docker-compose.dev.yml
 API_HOST_PORT ?= 4904
 PORT ?= $(API_HOST_PORT)
 
+# These drive the root compose file, so a worktree without its own stack must not
+# run them (scripts/worktree/require.sh).
+docker-run docker-run-db docker-stop docker-stop-server: guard-stack
+guard-stack:
+	@../scripts/worktree/require.sh stack "$(MAKECMDGOALS)"
+
 set-env:
 	@if [ -z "$(ENV)" ]; then \
 		echo "ENV is not set. Usage: make set-env ENV=development|staging|production"; \

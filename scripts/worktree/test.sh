@@ -312,6 +312,121 @@ t_new_copy_needs_promote() {
   [ ! -e "$REPO/.claude/worktrees/feed" ] || fail "the worktree was created"
 }
 
+# ── require.sh, and the Make targets it guards ──────────────────────────────
+t_require_matrix() {
+  ok script require "$REPO" main x
+  ok script require "$REPO" stack x
+  add_worktree a
+  ko script require "$WT" stack "before setup"
+  ok script setup "$WT"
+  ko script require "$WT" main x
+  ko script require "$WT" stack x
+  has "$OUT" "make worktree-init"
+  ok script init "$WT"
+  ko script require "$WT" main x
+  ok script require "$WT" stack x
+}
+
+t_make_guards_light() {
+  add_worktree a
+  ok script setup "$WT"
+  local t
+  for t in docker-run docker-run-core docker-run-db docker-stop docker-build docker-build-web \
+    docker-build-api docker-migrate docker-migrate-status clean rebuild rebuild-core; do
+    ko make -C "$WT" "$t"
+    has "$OUT" "FAIL: "
+  done
+  for t in docker-run docker-run-db docker-stop docker-stop-server; do
+    ko make -C "$WT/server" "$t" ENV=development
+    has "$OUT" "FAIL: "
+  done
+  eq "$(cat "$DOCKER_LOG")" "" "docker calls"
+}
+
+t_make_guards_promoted() {
+  add_worktree a
+  ok script init "$WT"
+  : > "$DOCKER_LOG"
+  local t
+  for t in docker-run clean rebuild rebuild-core; do ko make -C "$WT" "$t"; done
+  eq "$(cat "$DOCKER_LOG")" "" "docker calls"
+  ok make -C "$WT" docker-run-core NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=x
+  has "$(cat "$DOCKER_LOG")" "up -d web server db"
+}
+
+# ── clean.sh ─────────────────────────────────────────────────────────────────
+t_clean_in_main() {
+  ko make -C "$REPO" worktree-clean
+  has "$OUT" "main checkout"
+  eq "$(cat "$DOCKER_LOG")" "" "docker calls"
+}
+
+t_clean_light() {
+  add_worktree a
+  ok script setup "$WT"
+  ok make -C "$WT" worktree-clean
+  lacks "$(cat "$DOCKER_LOG")" " down"
+}
+
+# Orca runs it on every delete, also when setup never ran.
+t_clean_without_setup() {
+  add_worktree a
+  ok make -C "$WT" worktree-clean
+  lacks "$(cat "$DOCKER_LOG")" " down"
+}
+
+t_clean_promoted() {
+  add_worktree a
+  ok script init "$WT"
+  echo "$WT" > "$STUB/working_dirs"
+  ok make -C "$WT" worktree-clean
+  has "$(cat "$DOCKER_LOG")" "-p myrepo-a -f docker-compose.dev.yml down -v"
+  has "$(cat "$DOCKER_LOG")" "image rm myrepo-a-server"
+  has "$(cat "$DOCKER_LOG")" "image rm myrepo-a-web"
+}
+
+t_clean_after_rename() {
+  add_worktree a
+  ok script init "$WT"
+  echo "$WT" > "$STUB/working_dirs"
+  git -C "$REPO" worktree move "$WT" "$CASE/work trees/b"
+  ok make -C "$CASE/work trees/b" worktree-clean
+  has "$(cat "$DOCKER_LOG")" "-p myrepo-a -f docker-compose.dev.yml down -v"
+}
+
+t_clean_foreign() {
+  add_worktree a
+  ok script init "$WT"
+  mkdir "$CASE/other project"
+  echo "$CASE/other project" > "$STUB/working_dirs"
+  ko make -C "$WT" worktree-clean
+  has "$OUT" "$CASE/other project"
+  lacks "$(cat "$DOCKER_LOG")" " down"
+}
+
+# An edited env file that names main's project must not take main's volume.
+t_clean_names_main() {
+  add_worktree a
+  ok script init "$WT"
+  sed 's/^COMPOSE_PROJECT_NAME=.*/COMPOSE_PROJECT_NAME=myrepo/' "$WT/.env" > "$WT/.env.new"
+  mv "$WT/.env.new" "$WT/.env"
+  ko make -C "$WT" worktree-clean
+  lacks "$(cat "$DOCKER_LOG")" " down"
+}
+
+t_clean_processes() {
+  use_ports 252
+  add_worktree a
+  ok script setup "$WT"
+  listen 25210 "$WT/web-app"; local mine=$LISTENER
+  listen 25214 "$CASE"; local other=$LISTENER
+  ok make -C "$WT" worktree-clean
+  local alive=0; kill -0 "$other" 2>/dev/null || alive=1
+  ! lsof -ti :25210 -sTCP:LISTEN > /dev/null 2>&1 || fail "the worktree's server is still up"
+  kill "$other" 2>/dev/null || true
+  eq "$alive" 0 "the other process"
+}
+
 # ── new.sh ───────────────────────────────────────────────────────────────────
 t_new_light() {
   ok script new "$REPO" feed

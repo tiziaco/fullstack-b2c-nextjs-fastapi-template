@@ -1,4 +1,4 @@
-.PHONY: help dev-preflight dev-web dev-kill dev-tunnel worktree-new worktree-setup worktree-init test-scripts check check-server check-web test-web gen-contract check-contract deploy-check clerk-bootstrap-env clerk-bootstrap-oauth clerk-pull-config clerk-apply-config clerk-check-config clerk-seed-users docker-build docker-build-web docker-build-api docker-run docker-run-core docker-run-db docker-migrate docker-migrate-status docker-stop docker-logs docker-logs-core clean rebuild rebuild-core
+.PHONY: help dev-preflight dev-web dev-kill dev-tunnel worktree-new worktree-setup worktree-init worktree-clean guard-main guard-stack test-scripts check check-server check-web test-web gen-contract check-contract deploy-check clerk-bootstrap-env clerk-bootstrap-oauth clerk-pull-config clerk-apply-config clerk-check-config clerk-seed-users docker-build docker-build-web docker-build-api docker-run docker-run-core docker-run-db docker-migrate docker-migrate-status docker-stop docker-logs docker-logs-core clean rebuild rebuild-core
 
 DOCKER_COMPOSE ?= docker-compose
 COMPOSE_FILE ?= docker-compose.dev.yml
@@ -50,6 +50,7 @@ help:
 	@echo "  make worktree-init [COPY_DATA=1]"
 	@echo "                          - In a linked worktree: promote it to its own database (before a migration, or for"
 	@echo "                            Docker), empty or with a copy of main's data"
+	@echo "  make worktree-clean     - In a linked worktree: stop its dev servers, remove its containers, volume, images"
 	@echo ""
 	@echo "Checks:"
 	@echo "  make check              - Lint and format-check both sides (what the pre-push hook runs)"
@@ -171,6 +172,17 @@ worktree-setup:
 worktree-init:
 	@./scripts/worktree/init.sh
 
+worktree-clean:
+	@./scripts/worktree/clean.sh
+
+# First in the prerequisites of whatever a linked worktree must not run: always
+# (guard-main), or until it has its own stack (guard-stack).
+guard-main:
+	@./scripts/worktree/require.sh main "$(MAKECMDGOALS)"
+
+guard-stack:
+	@./scripts/worktree/require.sh stack "$(MAKECMDGOALS)"
+
 # Read-only checks: nothing here rewrites a file. `make format` (server) and
 # `pnpm format` (web-app) are the fixers. The pre-push hook runs the side
 # whose files changed; run `make check` by hand to run both.
@@ -248,7 +260,7 @@ deploy-check:
 # Deliberately NOT wired into docker-run or the VS Code "Dev:" chain: exporting
 # the spec imports app.main, so a half-finished refactor would block the stack
 # from starting. Drift is the normal state while a route is being written.
-docker-build docker-build-web: check-contract
+docker-build docker-build-web: guard-stack check-contract
 
 # Build commands
 # `migrate` is intentionally absent from these service lists: it shares
@@ -264,13 +276,13 @@ docker-build-web:
 	@$(DOCKER_COMPOSE) -f $(COMPOSE_FILE) build web
 	@echo "✅ web-app built"
 
-docker-build-api:
+docker-build-api: guard-stack
 	@echo "🔨 Building server service..."
 	@$(DOCKER_COMPOSE) -f $(COMPOSE_FILE) build server
 	@echo "✅ server built"
 
 # Full stack - all services including monitoring
-docker-run:
+docker-run: guard-main
 	@echo "🚀 Starting full stack (development mode)"
 	@echo "Services: web, server, db, prometheus, grafana, cadvisor, ngrok"
 	@$(DOCKER_COMPOSE) -f $(COMPOSE_FILE) up -d
@@ -287,7 +299,7 @@ docker-run:
 # `migrate` is not in the service list because compose starts the full
 # depends_on closure of the requested services: it runs, and must exit 0,
 # before `server` starts.
-docker-run-core:
+docker-run-core: guard-stack
 	@echo "🚀 Starting core stack (essential services only)"
 	@echo "Services: web, server, db"
 	@$(DOCKER_COMPOSE) -f $(COMPOSE_FILE) up -d web server db
@@ -300,7 +312,7 @@ docker-run-core:
 # Database only - for local development
 # `--wait` blocks on the pg_isready healthcheck so callers that connect
 # immediately (e.g. `make migrate`) don't race a cold start.
-docker-run-db:
+docker-run-db: guard-stack
 	@if [ -z "$(ENV)" ]; then \
 		echo "ENV is not set. Usage: make docker-run-db ENV=development|staging|production"; \
 		exit 1; \
@@ -323,16 +335,16 @@ docker-run-db:
 # The `docker-run*` targets already apply migrations via the `migrate` service,
 # which `server` depends on. These targets are for applying or inspecting
 # migrations on demand without starting the app.
-docker-migrate:
+docker-migrate: guard-stack
 	@echo "🗄  Applying database migrations..."
 	@$(DOCKER_COMPOSE) -f $(COMPOSE_FILE) run --rm --build migrate
 	@echo "✅ Migrations applied"
 
-docker-migrate-status:
+docker-migrate-status: guard-stack
 	@$(DOCKER_COMPOSE) -f $(COMPOSE_FILE) run --rm migrate python -m alembic current
 
 # Stop all services
-docker-stop:
+docker-stop: guard-stack
 	@echo "📛 Stopping all services..."
 	@$(DOCKER_COMPOSE) -f $(COMPOSE_FILE) down
 	@echo "✅ All services stopped"
@@ -347,14 +359,14 @@ docker-logs-core:
 	@$(DOCKER_COMPOSE) -f $(COMPOSE_FILE) logs -f web server migrate db
 
 # Clean up everything
-clean:
+clean: guard-main
 	@echo "🧹 Performing full cleanup (containers, images, cache, volumes)..."
 	@$(DOCKER_COMPOSE) -f $(COMPOSE_FILE) down -v
 	@docker rmi -f $$($(DOCKER_COMPOSE) -f $(COMPOSE_FILE) images -q 2>/dev/null) 2>/dev/null || true
 	@docker builder prune -af
 	@echo "✅ Full cleanup complete"
 
-# Rebuild and start fresh
+# Rebuild and start fresh. Main only, through clean's guard.
 rebuild: clean docker-run
 
 rebuild-core: clean docker-run-core
