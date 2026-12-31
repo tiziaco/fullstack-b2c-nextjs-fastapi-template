@@ -44,10 +44,12 @@ help:
 	@echo "  make dev-tunnel         - ngrok tunnel from NGROK_DOMAIN to localhost:$(API_HOST_PORT)"
 	@echo ""
 	@echo "Parallel worktrees (the worktrees skill):"
-	@echo "  make worktree-new NAME=<name> [BRANCH=<branch>] [PROMOTE=1]"
+	@echo "  make worktree-new NAME=<name> [BRANCH=<branch>] [PROMOTE=1 [COPY_DATA=1]]"
 	@echo "                          - Create .claude/worktrees/<name> on BRANCH (default feat/<name>) and set it up"
 	@echo "  make worktree-setup     - In a linked worktree: env files, its own ports, deps; main's database"
-	@echo "  make worktree-init      - In a linked worktree: promote it to its own database (before a migration, or for Docker)"
+	@echo "  make worktree-init [COPY_DATA=1]"
+	@echo "                          - In a linked worktree: promote it to its own database (before a migration, or for"
+	@echo "                            Docker), empty or with a copy of main's data"
 	@echo ""
 	@echo "Checks:"
 	@echo "  make check              - Lint and format-check both sides (what the pre-push hook runs)"
@@ -165,6 +167,7 @@ worktree-new:
 worktree-setup:
 	@./scripts/worktree/setup.sh
 
+# COPY_DATA reaches the script through .EXPORT_ALL_VARIABLES.
 worktree-init:
 	@./scripts/worktree/init.sh
 

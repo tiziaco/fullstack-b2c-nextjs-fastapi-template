@@ -61,6 +61,11 @@ echo "docker $*" >> "$DOCKER_LOG"
 case "$*" in
   "volume ls"*) cat "$STUB/volumes" 2>/dev/null ;;
   "ps"*working_dir*) cat "$STUB/working_dirs" 2>/dev/null ;;
+  "ps"*project=myrepo\ *service=db*) cat "$STUB/main_db" 2>/dev/null ;;
+  "ps"*project=myrepo-a\ *service=db*) echo wt-db ;;
+  "exec"*information_schema*) cat "$STUB/table_count" 2>/dev/null || echo 0 ;;
+  "exec"*pg_dump*) echo "-- partial or whole dump"; exit "$(cat "$STUB/dump_rc" 2>/dev/null || echo 0)" ;;
+  "exec"*psql*) cat > "$STUB/restored" ;;
 esac
 exit 0
 STUB
@@ -246,6 +251,65 @@ t_init_in_main() { ko script init "$REPO"; has "$OUT" "main checkout"; }
 t_new_promoted() {
   ok script new "$REPO" feed "" 1
   eq "$(raw "$REPO/.claude/worktrees/feed/.env" COMPOSE_PROJECT_NAME)" myrepo-feed project
+}
+
+# ── copy_data.sh, through init.sh ───────────────────────────────────────────
+promoted_copy() { # a worktree promoted with COPY_DATA=1, main's database running
+  echo main-db > "$STUB/main_db"
+  add_worktree a
+  export COPY_DATA=1
+}
+
+t_copy_runs() {
+  promoted_copy
+  ok script init "$WT"
+  local log; log="$(cat "$DOCKER_LOG")"
+  has "$log" "exec main-db sh -c pg_dump"
+  has "$log" "exec -i wt-db sh -c psql"
+  has "$log" "--single-transaction"
+  has "$log" "ON_ERROR_STOP=1"
+  has "$log" "up -d --wait db"
+  has "$(cat "$STUB/restored")" "whole dump"
+}
+
+t_copy_needs_main_db() {
+  promoted_copy
+  rm "$STUB/main_db"
+  ko script init "$WT"
+  has "$OUT" "$REPO"
+  has "$OUT" "make docker-run-db"
+  eq "$(raw "$WT/server/.env.development" WORKTREE_DB)" own "still promoted"
+  lacks "$(cat "$DOCKER_LOG")" pg_dump
+}
+
+t_copy_refuses_non_empty() {
+  promoted_copy
+  echo 3 > "$STUB/table_count"
+  ko script init "$WT"
+  has "$OUT" "3 tables"
+  lacks "$(cat "$DOCKER_LOG")" pg_dump
+}
+
+# A dump that dies midway must never reach psql, which would commit what it got.
+t_copy_dump_fails() {
+  promoted_copy
+  echo 1 > "$STUB/dump_rc"
+  ko script init "$WT"
+  [ ! -e "$STUB/restored" ] || fail "a partial dump was restored"
+}
+
+t_init_without_copy() {
+  echo main-db > "$STUB/main_db"
+  add_worktree a
+  ok script init "$WT"
+  lacks "$(cat "$DOCKER_LOG")" pg_dump
+}
+
+t_new_copy_needs_promote() {
+  export COPY_DATA=1
+  ko script new "$REPO" feed
+  has "$OUT" "PROMOTE=1"
+  [ ! -e "$REPO/.claude/worktrees/feed" ] || fail "the worktree was created"
 }
 
 # ── new.sh ───────────────────────────────────────────────────────────────────

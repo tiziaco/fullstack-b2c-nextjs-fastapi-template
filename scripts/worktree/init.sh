@@ -6,6 +6,8 @@
 #
 # Runs everything setup.sh does first, so it also works on a fresh worktree.
 #
+# COPY_DATA=1 also starts the new database and copies main's data into it.
+#
 # Idempotent.
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -71,6 +73,8 @@ else
   upsert "$SERVER_ENV" POSTGRES_PORT "$DB_PORT"
   upsert "$SERVER_ENV" WORKTREE_DB own
 fi
+
+if [ "${COPY_DATA:-}" = 1 ]; then "$SCRIPT_DIR/copy_data.sh"; fi
 
 cat <<EOT
 

@@ -26,11 +26,16 @@ BRANCH="${2:-}"
 PROMOTE="${3:-}"
 
 if [ -z "$NAME" ]; then
-  echo "Usage: make worktree-new NAME=<name> [BRANCH=<branch>] [PROMOTE=1]   (branch defaults to feat/<name>)"
+  echo "Usage: make worktree-new NAME=<name> [BRANCH=<branch>] [PROMOTE=1 [COPY_DATA=1]]   (branch defaults to feat/<name>)"
   exit 1
 fi
 if ! [[ "$NAME" =~ ^[a-z0-9][a-z0-9-]*$ ]]; then
   echo "FAIL: NAME='$NAME'. Use lowercase letters, digits and '-' (it becomes the compose project name)."
+  exit 1
+fi
+if [ "${COPY_DATA:-}" = 1 ] && [ -z "$PROMOTE" ]; then
+  echo "FAIL: COPY_DATA=1 copies into the worktree's own database, so it needs PROMOTE=1."
+  echo "Without either, the worktree uses main's database directly."
   exit 1
 fi
 BRANCH="${BRANCH:-feat/$NAME}"
