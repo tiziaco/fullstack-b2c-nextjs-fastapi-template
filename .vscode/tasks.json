@@ -110,7 +110,7 @@
     },
     {
       "label": "Dev: Kill All",
-      "detail": "Kill any process on this checkout's web and API ports, and 4040 (ngrok inspector)",
+      "detail": "Stop this checkout's dev servers on its web and API ports, and 4040 (ngrok inspector)",
       "type": "shell",
       "command": "make dev-kill",
       "options": { "cwd": "${workspaceFolder}" },

@@ -33,6 +33,9 @@ Run `make worktree-init` in the worktree **before**:
   an upgraded version can change main's tables. Nothing refuses this one.
 - running the app in Docker.
 
+Promotion stops this worktree's API if it is running, because it would stay on main's
+database. Start it again afterwards.
+
 Everything else stays light. Shared data works both ways: a user or conversation
 deleted in a light worktree is deleted in main.
 
@@ -94,6 +97,10 @@ scripts write into the worktree's env files:
 - **Main's ports changed?** Re-run `make worktree-setup` in each worktree.
 - **"another worktree setup holds …worktree-slot.lock"** with none running: an interrupted
   setup left it. Remove the folder the message names.
+- **"This run would migrate localhost:…"** in a promoted worktree: the shell has another
+  checkout's variables, usually from `source scripts/set_env.sh`. Use a new shell.
+- **"git can't find the main checkout"**: its folder was moved. Run the printed
+  `git worktree repair` in main.
 - **Clerk webhooks reach one checkout at a time.** There is one ngrok domain; run
   `make dev-tunnel` in the checkout that needs it. Users don't depend on it: they are
   created on their first authenticated request.

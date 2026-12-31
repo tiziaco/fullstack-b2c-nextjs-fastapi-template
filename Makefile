@@ -41,7 +41,7 @@ help:
 	@echo "  make dev-preflight      - Check ports $(WEB_HOST_PORT)/$(API_HOST_PORT) are free"
 	@echo "  make dev-db             - Start the database and migrate it; in a light worktree, check that main's is up"
 	@echo "  make dev-web            - Web app (next dev) on port $(WEB_HOST_PORT)"
-	@echo "  make dev-kill           - Kill whatever listens on $(WEB_HOST_PORT), $(API_HOST_PORT) and 4040"
+	@echo "  make dev-kill           - Stop this checkout's dev servers on $(WEB_HOST_PORT), $(API_HOST_PORT) and 4040"
 	@echo "  make dev-tunnel         - ngrok tunnel from NGROK_DOMAIN to localhost:$(API_HOST_PORT)"
 	@echo ""
 	@echo "Parallel worktrees (the worktrees skill):"
@@ -125,15 +125,7 @@ dev-web:
 
 # 4040 is dev-tunnel's ngrok inspector.
 dev-kill:
-	@for port in $(WEB_HOST_PORT) $(API_HOST_PORT) 4040; do \
-		pids=$$(lsof -ti :$$port -sTCP:LISTEN 2>/dev/null); \
-		if [ -n "$$pids" ]; then \
-			echo "Killing port $$port (PIDs: $$pids)"; \
-			echo "$$pids" | xargs kill -9; \
-		else \
-			echo "Port $$port: nothing running"; \
-		fi; \
-	done
+	@./scripts/worktree/dev_kill.sh $(WEB_HOST_PORT) $(API_HOST_PORT) 4040
 
 # Host-side tunnel. The compose `ngrok` service forwards to `server:8000`,
 # which only resolves on the compose network — hence a separate target.

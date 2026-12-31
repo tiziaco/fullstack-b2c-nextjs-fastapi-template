@@ -41,7 +41,7 @@ make_repo() {
   REPO="$CASE/my repo"
   mkdir -p "$REPO/server" "$REPO/web-app/apps/web" "$CASE/bin"
   cp -R "$ROOT/scripts" "$ROOT/Makefile" "$ROOT/docker-compose.dev.yml" "$REPO/"
-  cp "$ROOT/server/Makefile" "$REPO/server/"
+  cp -R "$ROOT/server/Makefile" "$ROOT/server/scripts" "$REPO/server/"
   printf '.env\n.env.*\n' > "$REPO/.gitignore"
   touch "$REPO/web-app/apps/web/.keep"
   git -C "$REPO" init -q -b main
@@ -213,6 +213,20 @@ t_init_promotes() {
   eq "$(raw "$WT/server/.env.development" WORKTREE_DB)" own "db after setup"
 }
 
+# A running API holds main's port in its environment, and --reload keeps it.
+t_init_stops_api() {
+  use_ports 256
+  add_worktree a
+  ok script setup "$WT"
+  listen 25610 "$WT/web-app"; local web=$LISTENER
+  listen 25614 "$WT/server"; local api=$LISTENER
+  ok script init "$WT"
+  ! kill -0 "$api" 2>/dev/null || fail "the API still runs on main's database"
+  kill -0 "$web" 2>/dev/null || fail "the web server was stopped"
+  kill "$web"
+  has "$OUT" "Start the API again"
+}
+
 t_init_after_rename() {
   add_worktree a
   ok script init "$WT"
@@ -354,6 +368,56 @@ t_make_guards_promoted() {
   has "$(cat "$DOCKER_LOG")" "up -d web server db"
 }
 
+# Main's folder was moved, so git can't resolve the worktree. It must not pass for main.
+t_guards_after_main_moved() {
+  add_worktree a
+  ok script setup "$WT"
+  mv "$REPO" "$CASE/moved repo"
+  local t
+  for t in clean docker-stop docker-run-db; do
+    ko make -C "$WT" "$t"
+    has "$OUT" "FAIL: "
+  done
+  ko make -C "$WT" worktree-init
+  has "$OUT" "git worktree repair"
+  eq "$(cat "$DOCKER_LOG")" "" "docker calls"
+}
+
+# A downloaded copy has no .git at all, and is nobody's worktree.
+t_guards_without_git() {
+  rm -rf "$REPO/.git"
+  ok script require "$REPO" main x
+}
+
+t_server_stop_script_light() {
+  add_worktree a
+  ok script setup "$WT"
+  ko "$WT/server/scripts/stop-docker.sh" development
+  has "$OUT" "FAIL: "
+  eq "$(cat "$DOCKER_LOG")" "" "docker calls"
+}
+
+# ── dev-kill ─────────────────────────────────────────────────────────────────
+# The worktree sits inside main's folder, as worktree-new makes it.
+t_dev_kill_own_only() {
+  use_ports 255
+  ok script new "$REPO" a
+  local wt="$REPO/.claude/worktrees/a"
+  listen 25510 "$wt/web-app"; local mine=$LISTENER
+  listen 25514 "$REPO/server"; local mains=$LISTENER
+  ok make -C "$wt" dev-kill
+  ! kill -0 "$mine" 2>/dev/null || fail "the worktree's server is still up"
+  kill -0 "$mains" 2>/dev/null || fail "main's server was killed"
+  kill "$mains"
+
+  listen 25500 "$wt/web-app"; local worktrees=$LISTENER
+  listen 25504 "$REPO/server"; mains=$LISTENER
+  ok make -C "$REPO" dev-kill
+  ! kill -0 "$mains" 2>/dev/null || fail "main's server is still up"
+  kill -0 "$worktrees" 2>/dev/null || fail "main killed the worktree's server"
+  kill "$worktrees"
+}
+
 # ── dev_db.sh ────────────────────────────────────────────────────────────────
 t_dev_db_light_down() {
   use_ports 253
@@ -424,6 +488,18 @@ t_clean_after_rename() {
   ok script init "$WT"
   echo "$WT" > "$STUB/working_dirs"
   git -C "$REPO" worktree move "$WT" "$CASE/work trees/b"
+  ok make -C "$CASE/work trees/b" worktree-clean
+  has "$(cat "$DOCKER_LOG")" "-p myrepo-a -f docker-compose.dev.yml down -v"
+}
+
+# Orca renamed this worktree, and a new one took its old folder.
+t_clean_old_path_reused() {
+  add_worktree a
+  ok script init "$WT"
+  echo "$WT" > "$STUB/working_dirs"
+  git -C "$REPO" worktree move "$WT" "$CASE/work trees/b"
+  git -C "$REPO" worktree add -q -b again "$CASE/work trees/a"
+  ok script setup "$CASE/work trees/a"
   ok make -C "$CASE/work trees/b" worktree-clean
   has "$(cat "$DOCKER_LOG")" "-p myrepo-a -f docker-compose.dev.yml down -v"
 }

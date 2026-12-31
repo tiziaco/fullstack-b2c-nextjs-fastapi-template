@@ -1,22 +1,39 @@
-"""Whether this checkout is a git worktree that uses the main checkout's database."""
+"""Keeps a git worktree's migrations off the main checkout's database."""
 
 from pathlib import Path
 
+from dotenv import dotenv_values
 
-def shares_main_database(repo_root: Path, app_env: str, worktree_db: str | None) -> bool:
-    """Tell whether a migration here would change the main checkout's database.
 
-    Git leaves a `.git` file in a linked worktree, a directory in the main
-    checkout, and a container has neither. Development only: the test suite
-    migrates its own container.
+def migration_refusal(repo_root: Path, port: int) -> str | None:
+    """Tell why a migration must not run here, if it must not.
+
+    A linked worktree may migrate only its own database. Git leaves a `.git`
+    file in one, a directory in the main checkout, and a container has neither.
+
+    Reads the worktree's env file and not the environment: a shell that sourced
+    main's variables, or a `.env.test` copied from main, carries main's port.
 
     Args:
         repo_root: The root of the repository.
-        app_env: The running environment (APP_ENV).
-        worktree_db: WORKTREE_DB from the env file. `make worktree-init` writes `own`;
-            anything else counts as shared.
+        port: The port the migration would connect to.
 
     Returns:
-        bool: True if the database belongs to the main checkout
+        str | None: The message to stop with, or None if the migration may run
     """
-    return app_env == "development" and (repo_root / ".git").is_file() and worktree_db != "own"
+    if not (repo_root / ".git").is_file():
+        return None
+    env = dotenv_values(repo_root / "server" / ".env.development")
+    # `make worktree-init` writes `own`; anything else counts as shared.
+    if env.get("WORKTREE_DB") != "own":
+        return (
+            "This worktree shares the main checkout's database, and a migration here would change it for every "
+            "checkout. Run 'make worktree-init' first, then 'make dev-db'."
+        )
+    own_port = env.get("POSTGRES_PORT")
+    if str(port) != own_port:
+        return (
+            f"This run would migrate localhost:{port}, but this worktree's database is on {own_port}. The port comes "
+            "from the shell or from another env file. Use a new shell, or run it from the main checkout."
+        )
+    return None

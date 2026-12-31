@@ -72,6 +72,11 @@ else
   upsert "$ROOT_ENV" COMPOSE_PROJECT_NAME "$PROJECT"
   upsert "$SERVER_ENV" POSTGRES_PORT "$DB_PORT"
   upsert "$SERVER_ENV" WORKTREE_DB own
+
+  # A running API keeps main's port: it is in the process's environment, which
+  # --reload never reads again.
+  echo "==> Stopping this worktree's API, which would stay on main's database"
+  stop_dev_servers "$API_PORT"
 fi
 
 if [ "${COPY_DATA:-}" = 1 ]; then "$SCRIPT_DIR/copy_data.sh"; fi
@@ -84,7 +89,7 @@ cat <<EOT
    API server:  http://localhost:$API_PORT   (Swagger: /docs)
    PostgreSQL:  localhost:$DB_PORT   (its own)
 
-Next, natively ('Dev: All' in VS Code), or
+Start the API again if it was running. Next, natively ('Dev: All' in VS Code), or
    make dev-db   |   make -C server dev   |   make dev-web
 Or in Docker:
    make docker-run-core

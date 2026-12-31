@@ -31,14 +31,11 @@ from app.models.conversation import Conversation
 
 # Import all models to register with SQLModel metadata
 from app.models.user import User
-from app.utils.worktree import shares_main_database
+from app.utils.worktree import migration_refusal
 
 # Here and not in the Makefile, so `uv run alembic` typed by hand stops too.
-if shares_main_database(Path(__file__).resolve().parents[2], app_env, os.getenv("WORKTREE_DB")):
-    raise SystemExit(
-        "This worktree shares the main checkout's database, and a migration here would change it for every "
-        "checkout. Run 'make worktree-init' first, then 'make dev-db'."
-    )
+if refusal := migration_refusal(Path(__file__).resolve().parents[2], settings.database.PORT):
+    raise SystemExit(refusal)
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.

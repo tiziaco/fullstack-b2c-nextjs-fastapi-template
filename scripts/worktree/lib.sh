@@ -22,16 +22,66 @@ main_checkout() {
   git worktree list --porcelain | awk '/^worktree /{ print substr($0, 10); exit }'
 }
 
-# Only the main checkout's git dir is the common dir. Outside a repository both
-# are empty, so a downloaded copy counts as main.
+# Only the main checkout's git dir is the common dir. When git can't answer, a
+# `.git` file still marks a worktree (main's folder was moved), which must never
+# pass for main; a downloaded copy has no `.git` and counts as main.
 is_main_checkout() {
-  [ "$(git rev-parse --path-format=absolute --git-dir 2>/dev/null)" = \
-    "$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" ]
+  local git_dir
+  git_dir="$(git rev-parse --path-format=absolute --git-dir 2>/dev/null)" || { [ ! -f .git ]; return; }
+  [ "$git_dir" = "$(git rev-parse --path-format=absolute --git-common-dir)" ]
+}
+
+require_main_checkout() {
+  [ -z "$(main_checkout 2>/dev/null)" ] || return 0
+  echo "FAIL: git can't find the main checkout, so its folder was probably moved. There, run:"
+  echo "   git worktree repair '$(pwd -P)'"
+  return 1
 }
 
 worktrees() { git worktree list --porcelain | awk '/^worktree /{ print substr($0, 10) }'; }
 is_here() { [ "$(cd "$1" 2>/dev/null && pwd -P)" = "$(pwd -P)" ]; }
 port_busy() { lsof -ti ":$1" -sTCP:LISTEN > /dev/null 2>&1; }
+
+# The checkout a directory belongs to: the nearest parent with a `.git`. Worktrees
+# can sit inside main's folder, so being under a checkout doesn't make it that one's.
+checkout_of() { # checkout_of <physical dir>
+  local d=$1 here
+  here="$(pwd -P)"
+  while [ -n "$d" ] && [ "$d" != "$here" ] && [ ! -e "$d/.git" ]; do d="${d%/*}"; done
+  echo "$d"
+}
+
+# A port match is not proof of ownership: only processes whose cwd is in this
+# checkout are stopped. Another checkout can listen on the same port when no slot
+# was free, and Docker's own process holds the ports it publishes.
+stop_dev_servers() { # stop_dev_servers <port ...>
+  local port pid cwd pids=() alive=()
+  for port in "$@"; do
+    for pid in $(lsof -ti ":$port" -sTCP:LISTEN 2>/dev/null || true); do
+      cwd="$(lsof -a -p "$pid" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')"
+      if [ "$(checkout_of "$cwd")" = "$(pwd -P)" ]; then
+        pids+=("$pid")
+        echo "    stopping PID $pid on port $port"
+      else
+        echo "    leaving PID $pid on port $port alone: it runs from ${cwd:-an unknown directory}"
+      fi
+    done
+  done
+  if [ ${#pids[@]} -eq 0 ]; then
+    echo "    none running"
+    return 0
+  fi
+  # TERM so uvicorn and Next shut down cleanly; KILL what is left after 5 s.
+  kill "${pids[@]}" 2>/dev/null || true
+  for _ in 1 2 3 4 5 6 7 8 9 10; do
+    alive=()
+    for pid in "${pids[@]}"; do if kill -0 "$pid" 2>/dev/null; then alive+=("$pid"); fi; done
+    [ ${#alive[@]} -eq 0 ] && return 0
+    sleep 0.5
+  done
+  kill -9 "${alive[@]}" 2>/dev/null || true
+  echo "    force-killed: ${alive[*]}"
+}
 
 # Compose's own rule, so an unset name matches the project Compose runs.
 normalize_project_name() { # normalize_project_name <name>
@@ -169,6 +219,7 @@ install_dependencies() {
 # looks like broken auth.
 prepare_worktree() {
   local main web api db offset
+  require_main_checkout || return 1
   main="$(main_checkout)"
   copy_env_files "$main" || return 1
   web="$(base_port "$main" "$ROOT_ENV" WEB_HOST_PORT 4900)" || return 1

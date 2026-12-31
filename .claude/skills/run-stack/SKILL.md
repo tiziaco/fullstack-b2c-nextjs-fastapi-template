@@ -45,7 +45,7 @@ make dev-db             # start Postgres and migrate it (light worktree: check m
 make -C server dev      # API, with reload
 make dev-web            # web app
 make dev-tunnel         # ngrok: https://$NGROK_DOMAIN -> this checkout's API
-make dev-kill           # kill whatever listens on this checkout's ports, and 4040
+make dev-kill           # stop this checkout's dev servers and tunnel; others are left running
 ```
 
 In VS Code, `Dev: All` (⇧⌘B) chains the first four. `Dev: All + Tunnel` adds the tunnel,

@@ -20,6 +20,10 @@ if [[ ! "$ENV" =~ ^(development|staging|production)$ ]]; then
     exit 1
 fi
 
+# Here too and not only in the Makefile: run by hand in a light worktree, this
+# would stop the main checkout's server.
+"$(dirname "${BASH_SOURCE[0]}")/../../scripts/worktree/require.sh" stack docker-stop-server
+
 # shellcheck source=compose-env.sh
 source "$(dirname "${BASH_SOURCE[0]}")/compose-env.sh"
 

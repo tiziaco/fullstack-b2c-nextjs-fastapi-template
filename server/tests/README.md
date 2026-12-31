@@ -31,7 +31,7 @@ Integration tests additionally need a running Docker daemon: the test database r
 a throwaway container started by [testcontainers](https://testcontainers.com/)
 (`postgres_container` in `tests/conftest.py`) — no `createdb`, no database settings in
 `.env.test`, and no port to configure. It gets an ephemeral host port, so it never
-collides with the dev database on 5434, and it is torn down at the end of the session.
+collides with the dev database on 4906, and it is torn down at the end of the session.
 The fixture is lazy — only integration tests reach it (via `test_engine` →
 `db_session`) — so `make test-unit` starts no container.
 

@@ -2,25 +2,46 @@
 
 import pytest
 
-from app.utils.worktree import shares_main_database
+from app.utils.worktree import migration_refusal
 
 pytestmark = pytest.mark.unit
 
+OWN = "WORKTREE_DB=own\nPOSTGRES_PORT=4916\n"
+SHARED = "WORKTREE_DB=shared\nPOSTGRES_PORT=4906\n"
+
+
+def make_checkout(root, git_entry, env):
+    if git_entry == "file":
+        (root / ".git").write_text("gitdir: elsewhere")
+    elif git_entry == "dir":
+        (root / ".git").mkdir()
+    (root / "server").mkdir()
+    if env is not None:
+        (root / "server" / ".env.development").write_text(env)
+
 
 @pytest.mark.parametrize(
-    ("git_entry", "app_env", "worktree_db", "expected"),
+    ("git_entry", "env", "port"),
     [
-        ("file", "development", "shared", True),
-        ("file", "development", None, True),
-        ("file", "development", "own", False),
-        ("file", "test", "shared", False),
-        ("dir", "development", None, False),
-        (None, "development", None, False),
+        ("file", OWN, 4916),
+        ("dir", SHARED, 4906),
+        (None, None, 5432),
     ],
 )
-def test_shares_main_database(tmp_path, git_entry, app_env, worktree_db, expected):
-    if git_entry == "file":
-        (tmp_path / ".git").write_text("gitdir: elsewhere")
-    elif git_entry == "dir":
-        (tmp_path / ".git").mkdir()
-    assert shares_main_database(tmp_path, app_env, worktree_db) is expected
+def test_migration_allowed(tmp_path, git_entry, env, port):
+    make_checkout(tmp_path, git_entry, env)
+    assert migration_refusal(tmp_path, port) is None
+
+
+@pytest.mark.parametrize("env", [SHARED, "POSTGRES_PORT=4906\n", None])
+def test_light_worktree_refused(tmp_path, env):
+    make_checkout(tmp_path, "file", env)
+    assert "make worktree-init" in migration_refusal(tmp_path, 4906)
+
+
+def test_promoted_worktree_refused_on_another_port(tmp_path):
+    """Main's port reaches a promoted worktree through the shell or a copied .env.test."""
+    make_checkout(tmp_path, "file", OWN)
+    refusal = migration_refusal(tmp_path, 4906)
+    assert "4906" in refusal
+    assert "4916" in refusal

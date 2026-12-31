@@ -25,44 +25,13 @@ fi
 HERE="$(pwd -P)"
 
 # ── Native dev servers ───────────────────────────────────────────────────────
-# A port match is not proof of ownership: only processes whose cwd is inside
-# this worktree are stopped. Closing a VS Code terminal does not reliably end
-# uvicorn's reloader or next-server, and once the directory is gone nothing
-# points at them. 4040 is dev-tunnel's ngrok inspector.
-PORTS="$(read_key "$ROOT_ENV" WEB_HOST_PORT) $(read_key "$ROOT_ENV" API_HOST_PORT) 4040"
+# Closing a VS Code terminal does not reliably end uvicorn's reloader or
+# next-server, and once the directory is gone nothing points at them. 4040 is
+# dev-tunnel's ngrok inspector.
 echo "🛑 Stopping this worktree's native dev servers..."
-pids=()
-for port in $PORTS; do
-  for pid in $(lsof -ti ":$port" -sTCP:LISTEN 2>/dev/null || true); do
-    cwd="$(lsof -a -p "$pid" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')"
-    case "$cwd" in
-      "$HERE" | "$HERE"/*)
-        pids+=("$pid")
-        echo "    stopping PID $pid on port $port"
-        ;;
-      *)
-        echo "    leaving PID $pid on port $port alone: it runs from ${cwd:-an unknown directory}"
-        ;;
-    esac
-  done
-done
-if [ ${#pids[@]} -gt 0 ]; then
-  # TERM so uvicorn and Next shut down cleanly; KILL what is left after 5 s.
-  kill "${pids[@]}" 2>/dev/null || true
-  alive=()
-  for _ in 1 2 3 4 5 6 7 8 9 10; do
-    alive=()
-    for pid in "${pids[@]}"; do if kill -0 "$pid" 2>/dev/null; then alive+=("$pid"); fi; done
-    [ ${#alive[@]} -eq 0 ] && break
-    sleep 0.5
-  done
-  if [ ${#alive[@]} -gt 0 ]; then
-    kill -9 "${alive[@]}" 2>/dev/null || true
-    echo "    force-killed: ${alive[*]}"
-  fi
-else
-  echo "    none running"
-fi
+# Unquoted: a port is empty when setup never ran.
+# shellcheck disable=SC2046
+stop_dev_servers $(read_key "$ROOT_ENV" WEB_HOST_PORT) $(read_key "$ROOT_ENV" API_HOST_PORT) 4040
 
 if ! has_own_stack; then
   echo "✅ This worktree uses the main checkout's database: nothing else to remove."
@@ -70,6 +39,7 @@ if ! has_own_stack; then
 fi
 
 # ── Its Docker stack ─────────────────────────────────────────────────────────
+require_main_checkout || exit 1
 PREFIX="$(project_prefix)"
 PROJECT="$(read_key "$ROOT_ENV" COMPOSE_PROJECT_NAME)"
 case "$PROJECT" in
@@ -84,11 +54,16 @@ esac
 # The project name is host-wide. Compose labels each container with the directory
 # of its compose file; one from another live directory means the name is shared,
 # and `down -v` would delete that project's volumes. A directory that no longer
-# exists is this worktree's own, from before it was renamed.
+# exists is this worktree's own, from before it was renamed. So is one that a newer
+# worktree took over: init never gives two worktrees the same project.
+reused_by_worktree() { # reused_by_worktree <dir>
+  [ -f "$1/.git" ] && worktrees | grep -qxF "$(cd "$1" && pwd -P)" &&
+    [ "$(read_key "$1/$ROOT_ENV" COMPOSE_PROJECT_NAME)" != "$PROJECT" ]
+}
 dirs="$(docker ps -a --filter "label=com.docker.compose.project=$PROJECT" \
   --format '{{.Label "com.docker.compose.project.working_dir"}}' | sort -u)"
 while IFS= read -r dir; do
-  if [ -n "$dir" ] && [ -d "$dir" ] && [ "$(cd "$dir" && pwd -P)" != "$HERE" ]; then
+  if [ -n "$dir" ] && [ -d "$dir" ] && [ "$(cd "$dir" && pwd -P)" != "$HERE" ] && ! reused_by_worktree "$dir"; then
     echo "FAIL: compose project $PROJECT has containers from $dir,"
     echo "not this worktree ($HERE). Nothing was removed from Docker."
     exit 1
