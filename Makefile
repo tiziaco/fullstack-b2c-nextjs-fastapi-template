@@ -39,7 +39,7 @@ POSTGRES_PORT := $(or $(shell sed -nE 's/^[[:space:]]*(export[[:space:]]+)?POSTG
 help:
 	@echo "Native Dev Commands (no Docker for the app processes):"
 	@echo "  make dev-preflight      - Check ports $(WEB_HOST_PORT)/$(API_HOST_PORT) are free"
-	@echo "  make dev-db             - Start the database and migrate it; in a light worktree, check that main's is up"
+	@echo "  make dev-db             - Start the database and migrate it; in a light worktree, only start main's"
 	@echo "  make dev-web            - Web app (next dev) on port $(WEB_HOST_PORT)"
 	@echo "  make dev-kill           - Stop this checkout's dev servers on $(WEB_HOST_PORT), $(API_HOST_PORT) and 4040"
 	@echo "  make dev-tunnel         - ngrok tunnel from NGROK_DOMAIN to localhost:$(API_HOST_PORT)"
@@ -81,7 +81,7 @@ help:
 	@echo "Up/Down Commands:"
 	@echo "  make docker-run         - Start full stack (web-app, server, db, prometheus, grafana, cadvisor, ngrok)"
 	@echo "  make docker-run-core    - Start core services only (web-app, server, db)"
-	@echo "  make docker-run-db      - Start database only (requires ENV)"
+	@echo "  make docker-run-db      - Start this checkout's database (main's, in a light worktree)"
 	@echo "  make docker-stop        - Stop all services"
 	@echo ""
 	@echo "Migrations:"
@@ -305,27 +305,9 @@ docker-run-core: guard-stack
 	@echo "   Server:              http://localhost:$(API_HOST_PORT)"
 	@echo "   Database:            localhost:$(POSTGRES_PORT)"
 
-# Database only - for local development
-# `--wait` blocks on the pg_isready healthcheck so callers that connect
-# immediately (e.g. `make migrate`) don't race a cold start.
-docker-run-db: guard-stack
-	@if [ -z "$(ENV)" ]; then \
-		echo "ENV is not set. Usage: make docker-run-db ENV=development|staging|production"; \
-		exit 1; \
-	fi
-	@if [ "$(ENV)" != "development" ] && [ "$(ENV)" != "staging" ] && [ "$(ENV)" != "production" ]; then \
-		echo "ENV is not valid. Must be one of: development, staging, production"; \
-		exit 1; \
-	fi
-	@ENV_FILE=server/.env.$(ENV); \
-	if [ ! -f $$ENV_FILE ]; then \
-		echo "Environment file $$ENV_FILE not found. Please create it."; \
-		exit 1; \
-	fi; \
-	APP_ENV=$(ENV) $(DOCKER_COMPOSE) -f $(COMPOSE_FILE) --env-file $$ENV_FILE up -d --wait db
-	@echo ""
-	@echo "✅ Database is running!"
-	@echo "   Database:            localhost:$(POSTGRES_PORT)"
+# Database only. The checkout decides which: its own, or main's in a light worktree.
+docker-run-db:
+	@./scripts/worktree/run_db.sh
 
 # Migrations
 # The `docker-run*` targets already apply migrations via the `migrate` service,

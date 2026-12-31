@@ -69,7 +69,10 @@ case "$*" in
 esac
 exit 0
 STUB
-  cp "$CASE/bin/docker" "$CASE/bin/docker-compose"
+  # Compose also records what decides whose stack it acts on.
+  { cat "$CASE/bin/docker" | sed '$d'
+    echo 'echo "$PWD|${COMPOSE_PROJECT_NAME:-}|${POSTGRES_PORT:-}|${APP_ENV:-}" >> "$STUB/compose_context"'
+  } > "$CASE/bin/docker-compose"
   chmod +x "$CASE/bin/"*
   export PATH="$CASE/bin:$PATH"
   cd "$REPO" || exit 1
@@ -195,6 +198,24 @@ t_setup_symlinked_env() {
   ok script setup "$WT"
   eq "$(raw "$REPO/.env" WORKTREE_SLOT)" "" "main has no slot"
   eq "$(raw "$WT/.env" WORKTREE_SLOT)" 1 slot
+}
+
+# A half-made file would be "kept" by every later run.
+t_setup_copy_fails() {
+  add_worktree a
+  chmod 000 "$REPO/web-app/apps/web/.env.local"
+  ko script setup "$WT"
+  has "$OUT" "FAIL: "
+  [ ! -e "$WT/web-app/apps/web/.env.local" ] || fail "a partial file was left"
+}
+
+t_setup_commented_ports() {
+  printf 'WEB_HOST_PORT=24900 # web\nAPI_HOST_PORT="24904" # api\n' > "$REPO/.env"
+  echo 'POSTGRES_PORT=24906   # host port' > "$REPO/server/.env.development"
+  add_worktree a
+  ok script setup "$WT"
+  eq "$(raw "$WT/.env" WEB_HOST_PORT)" 24910 web
+  eq "$(raw "$WT/.env" API_HOST_PORT)" 24914 api
 }
 
 # ── init.sh ──────────────────────────────────────────────────────────────────
@@ -345,12 +366,12 @@ t_make_guards_light() {
   add_worktree a
   ok script setup "$WT"
   local t
-  for t in docker-run docker-run-core docker-run-db docker-stop docker-build docker-build-web \
+  for t in docker-run docker-run-core docker-stop docker-build docker-build-web \
     docker-build-api docker-migrate docker-migrate-status clean rebuild rebuild-core; do
     ko make -C "$WT" "$t"
     has "$OUT" "FAIL: "
   done
-  for t in docker-run docker-run-db docker-stop docker-stop-server; do
+  for t in docker-run docker-stop docker-stop-server; do
     ko make -C "$WT/server" "$t" ENV=development
     has "$OUT" "FAIL: "
   done
@@ -418,32 +439,77 @@ t_dev_kill_own_only() {
   kill "$worktrees"
 }
 
-# ── dev_db.sh ────────────────────────────────────────────────────────────────
-t_dev_db_light_down() {
-  use_ports 253
+# ── run_db.sh: the checkout decides which database starts ───────────────────
+t_run_db_main() {
+  ok make -C "$REPO" docker-run-db
+  ok make -C "$REPO/server" docker-run-db ENV=development
+  eq "$(cat "$STUB/compose_context")" "$REPO||24906|development
+$REPO||24906|development" "whose stack"
+  has "$(cat "$DOCKER_LOG")" "-f docker-compose.dev.yml --env-file server/.env.development up -d --wait db"
+}
+
+# Nothing of the worktree's own may reach main's stack.
+t_run_db_light() {
   add_worktree a
   ok script setup "$WT"
-  ko make -C "$WT" dev-db
-  has "$OUT" "$REPO"
-  has "$OUT" "make docker-run-db"
+  echo COMPOSE_PROJECT_NAME=stray >> "$WT/.env"
+  ok make -C "$WT" docker-run-db
+  ok make -C "$WT/server" docker-run-db
+  eq "$(cat "$STUB/compose_context")" "$REPO||24906|development
+$REPO||24906|development" "whose stack"
+}
+
+t_run_db_promoted() {
+  add_worktree a
+  ok script init "$WT"
+  ok make -C "$WT" docker-run-db
+  eq "$(cat "$STUB/compose_context")" "$WT|myrepo-a|24916|development" "whose stack"
+}
+
+t_run_db_other_env() {
+  cp "$REPO/server/.env.development" "$REPO/server/.env.staging"
+  ko make -C "$REPO" docker-run-db ENV=staging
+  has "$OUT" "make deploy-check"
+  ko make -C "$REPO/server" docker-run-db ENV=production
+  has "$OUT" "make deploy-check"
   eq "$(cat "$DOCKER_LOG")" "" "docker calls"
 }
 
-t_dev_db_light_up() {
-  use_ports 254
+# ── dev_db.sh ────────────────────────────────────────────────────────────────
+stub_uv() {
+  printf '#!/usr/bin/env bash\necho "uv $*" >> "$DOCKER_LOG"\n' > "$CASE/bin/uv"
+  chmod +x "$CASE/bin/uv"
+}
+
+# It starts main's database, and must never migrate it.
+t_dev_db_light() {
+  stub_uv
   add_worktree a
   ok script setup "$WT"
-  listen 25406
-  run make -C "$WT" dev-db
-  kill "$LISTENER"
-  eq "$RC" 0 "exit code ($OUT)"
+  ok make -C "$WT" dev-db
+  eq "$(cat "$STUB/compose_context")" "$REPO||24906|development" "whose stack"
+  lacks "$(cat "$DOCKER_LOG")" "uv "
+}
+
+t_dev_db_light_stale_port() {
+  add_worktree a
+  ok script setup "$WT"
+  echo POSTGRES_PORT=25906 > "$REPO/server/.env.development"
+  ko make -C "$WT" dev-db
+  has "$OUT" "make worktree-setup"
+  eq "$(cat "$DOCKER_LOG")" "" "docker calls"
+}
+
+t_dev_db_before_setup() {
+  add_worktree a
+  ko make -C "$WT" dev-db
+  has "$OUT" "make worktree-setup"
   eq "$(cat "$DOCKER_LOG")" "" "docker calls"
 }
 
 # `uv` is a stub: whether the migration works is Alembic's business.
 t_dev_db_promoted() {
-  printf '#!/usr/bin/env bash\necho "uv $*" >> "$DOCKER_LOG"\n' > "$CASE/bin/uv"
-  chmod +x "$CASE/bin/uv"
+  stub_uv
   add_worktree a
   ok script init "$WT"
   : > "$DOCKER_LOG"
@@ -547,6 +613,12 @@ t_new_light() {
   ko script new "$REPO" "Bad Name"
 }
 
+t_new_promote_zero() {
+  ok script new "$REPO" feed "" 0
+  eq "$(raw "$REPO/.claude/worktrees/feed/server/.env.development" WORKTREE_DB)" shared db
+  has "$OUT" "cd \"$REPO/.claude/worktrees/feed\""
+}
+
 # ── env.sh ───────────────────────────────────────────────────────────────────
 t_upsert_edges() {
   # shellcheck source=../lib/env.sh
@@ -559,6 +631,25 @@ t_upsert_edges() {
   eq "$(cat "$f")" "$(printf '# note\nKEY=new\nLAST=1\nADDED=2')" content
   eq "$(ls -l "$f" | cut -c1-10)" "-rw-------" mode
   eq "$(read_key "$f" ABSENT)" "" "absent key"
+}
+
+t_read_key_like_bash() {
+  # shellcheck source=../lib/env.sh
+  source "$ROOT/scripts/lib/env.sh"
+  local f="$CASE/env" k
+  cat > "$f" <<'ENV'
+PLAIN=a#b
+HASH=#x
+SPACED= # nothing
+COMMENT=4906 # host port
+DOUBLE="x # y" # note
+SINGLE='["http://h"]'
+export EXPORTED=e
+EMPTY=
+ENV
+  for k in PLAIN HASH SPACED COMMENT DOUBLE SINGLE EXPORTED EMPTY; do
+    eq "$(read_key "$f" "$k")" "$(set +u; source "$f"; echo "${!k}")" "$k"
+  done
 }
 
 # ── Runner ───────────────────────────────────────────────────────────────────

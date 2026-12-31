@@ -24,7 +24,7 @@
     },
     {
       "label": "Dev: Database",
-      "detail": "Start Postgres and migrate it; in a light worktree, check that main's is up",
+      "detail": "Start Postgres and migrate it; in a light worktree, only start main's",
       "type": "shell",
       "command": "make dev-db",
       "options": { "cwd": "${workspaceFolder}" },
@@ -139,9 +139,9 @@
     },
     {
       "label": "Run: DB Only",
-      "detail": "Start database only (ENV=development)",
+      "detail": "Start this checkout's database; in a light worktree, main's",
       "type": "shell",
-      "command": "make docker-run-db ENV=${input:dbEnv}",
+      "command": "make docker-run-db",
       "group": "build",
       "presentation": { "reveal": "always", "panel": "dedicated", "clear": true },
       "problemMatcher": []
@@ -257,16 +257,6 @@
       "presentation": { "reveal": "always", "panel": "dedicated", "clear": true },
       "problemMatcher": [],
       "isBackground": true
-    }
-  ],
-
-  "inputs": [
-    {
-      "id": "dbEnv",
-      "type": "pickString",
-      "description": "Select environment",
-      "options": ["development", "staging", "production"],
-      "default": "development"
     }
   ]
 }

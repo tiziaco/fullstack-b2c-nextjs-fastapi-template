@@ -26,7 +26,7 @@ PORT ?= $(API_HOST_PORT)
 
 # These drive the root compose file, so a worktree without its own stack must not
 # run them (scripts/worktree/require.sh).
-docker-run docker-run-db docker-stop docker-stop-server: guard-stack
+docker-run docker-stop docker-stop-server: guard-stack
 guard-stack:
 	@../scripts/worktree/require.sh stack "$(MAKECMDGOALS)"
 
@@ -197,20 +197,7 @@ docker-stop-server:
 	@./scripts/stop-docker.sh $(ENV)
 
 docker-run-db:
-	@if [ -z "$(ENV)" ]; then \
-		echo "ENV is not set. Usage: make docker-run-db ENV=development|staging|production"; \
-		exit 1; \
-	fi
-	@if [ "$(ENV)" != "development" ] && [ "$(ENV)" != "staging" ] && [ "$(ENV)" != "production" ]; then \
-		echo "ENV is not valid. Must be one of: development, staging, production"; \
-		exit 1; \
-	fi
-	@ENV_FILE=.env.$(ENV); \
-	if [ ! -f $$ENV_FILE ]; then \
-		echo "Environment file $$ENV_FILE not found. Please create it."; \
-		exit 1; \
-	fi; \
-	APP_ENV=$(ENV) $(DOCKER_COMPOSE) -f $(COMPOSE_FILE) --env-file $$ENV_FILE up -d db
+	@$(MAKE) -C .. docker-run-db
 
 # Migrations
 migrate:
@@ -310,7 +297,7 @@ help:
 	@echo "  docker-build: Build default Docker image"
 	@echo "  docker-build-env ENV=<environment>: Build Docker image for specific environment"
 	@echo "  docker-run: Start the development stack (server + db)"
-	@echo "  docker-run-db ENV=<environment>: Start the database only"
+	@echo "  docker-run-db: Start this checkout's database (main's, in a light worktree)"
 	@echo "  docker-logs ENV=<environment>: Follow logs from the server and db containers"
 	@echo "  docker-stop ENV=<environment>: Stop the whole stack, database included"
 	@echo "  docker-logs-server ENV=<environment>: Follow logs from the server container only"

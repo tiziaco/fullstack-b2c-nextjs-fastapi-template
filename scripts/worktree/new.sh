@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Create a linked worktree under <main>/.claude/worktrees/<name> and make it
 # ready: `git worktree add`, then that worktree's own setup.sh, which gives it
-# ports and leaves it on the main checkout's database. With promote set, its
+# ports and leaves it on the main checkout's database. With promote=1, its
 # init.sh instead, which gives it a database of its own.
 #
 #     new.sh <name> [branch] [promote]      # branch defaults to feat/<name>
@@ -33,7 +33,7 @@ if ! [[ "$NAME" =~ ^[a-z0-9][a-z0-9-]*$ ]]; then
   echo "FAIL: NAME='$NAME'. Use lowercase letters, digits and '-' (it becomes the compose project name)."
   exit 1
 fi
-if [ "${COPY_DATA:-}" = 1 ] && [ -z "$PROMOTE" ]; then
+if [ "${COPY_DATA:-}" = 1 ] && [ "$PROMOTE" != 1 ]; then
   echo "FAIL: COPY_DATA=1 copies into the worktree's own database, so it needs PROMOTE=1."
   echo "Without either, the worktree uses main's database directly."
   exit 1
@@ -64,7 +64,7 @@ else
 fi
 
 # The worktree's own copy: main's would see the main checkout and refuse.
-if [ -n "$PROMOTE" ]; then STEP=init; else STEP=setup; fi
+if [ "$PROMOTE" = 1 ]; then STEP=init; else STEP=setup; fi
 if [ ! -x "$DIR/scripts/worktree/$STEP.sh" ]; then
   echo ""
   echo "FAIL: $BRANCH has no scripts/worktree/$STEP.sh; it predates this setup."
@@ -77,5 +77,5 @@ fi
 cat <<EOF
 
 Start a session in it:
-   cd $DIR && claude
+   cd "$DIR" && claude
 EOF

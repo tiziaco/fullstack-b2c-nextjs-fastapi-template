@@ -14,7 +14,8 @@ their own Postgres through testcontainers.
 | Made by | `make worktree-new`, or `make worktree-setup` in an existing worktree | `make worktree-new PROMOTE=1`, or `make worktree-init` in an existing worktree |
 | Web and API ports | its own | its own, the same as before promotion |
 | Database | main's, with main's data | its own: empty, or a copy with `COPY_DATA=1` |
-| Run natively (`Dev: All`) | yes, while main's database is up | yes |
+| Run natively (`Dev: All`) | yes | yes |
+| `make docker-run-db`, `make dev-db` | start main's database, never migrate it | start its own; `dev-db` also migrates it |
 | Run in Docker (`make docker-run-core`) | refuses | yes |
 | Any Alembic command that reaches the database | refuses | runs on its own database |
 | `make worktree-clean` | stops its dev servers | also removes its containers, volume and images |
@@ -52,7 +53,7 @@ make worktree-new NAME=x BRANCH=fix/x               # another branch name
 make worktree-new NAME=feed PROMOTE=1 COPY_DATA=1   # its own database, with main's data
 cd .claude/worktrees/feed && claude
 
-make dev-db                             # light: checks main's database is up; promoted: starts and migrates its own
+make dev-db                             # light: starts main's database; promoted: starts and migrates its own
 make -C server dev                      # and, in another terminal: make dev-web
 
 make worktree-init                      # inside a light one, before migration work

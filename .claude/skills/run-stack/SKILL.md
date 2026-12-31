@@ -41,7 +41,7 @@ Main's defaults. Each is a variable; a worktree's are printed by `make worktree-
 
 ```bash
 make dev-preflight      # this checkout's web and API ports are free
-make dev-db             # start Postgres and migrate it (light worktree: check main's is up)
+make dev-db             # start Postgres and migrate it (light worktree: start main's, never migrate it)
 make -C server dev      # API, with reload
 make dev-web            # web app
 make dev-tunnel         # ngrok: https://$NGROK_DOMAIN -> this checkout's API
@@ -64,7 +64,7 @@ After pulling a branch with a new migration, run `make dev-db` again, or
 ```bash
 make docker-run         # full stack: web, server, db, prometheus, grafana, cadvisor, ngrok
 make docker-run-core    # web, server, db
-make docker-run-db      # database only (ENV=development|staging|production)
+make docker-run-db      # database only; in a light worktree, main's
 
 make docker-build       # build all; docker-build-web and docker-build-api build one
 make docker-migrate     # apply migrations on demand; docker-migrate-status shows the revision

@@ -33,7 +33,7 @@ if [ -z "$SOURCE" ]; then
 fi
 
 echo "==> Starting this worktree's database"
-make docker-run-db ENV=development
+make docker-run-db
 TARGET="$(db_container "$(read_key "$ROOT_ENV" COMPOSE_PROJECT_NAME)")"
 if [ -z "$TARGET" ]; then
   echo "FAIL: this worktree's database did not start."

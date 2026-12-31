@@ -37,11 +37,12 @@ upsert() { # upsert <file> <key> <value> [quoted]
   fi
 }
 
-# The last value of <key> in <file>, outer quotes stripped; empty if the file
-# or key is absent.
+# The last value of <key> in <file>, as bash would read it: outer quotes and a
+# trailing ` # comment` stripped. Empty if the file or key is absent.
 read_key() { # read_key <file> <key>
   [ -f "$1" ] || return 0
   # `|| true`: under pipefail an absent key would fail the caller's assignment.
   { grep -E "^[[:space:]]*(export[[:space:]]+)?$2=" "$1" || true; } | tail -n 1 \
-    | cut -d= -f2- | sed -e "s/^[\"']//" -e "s/[\"']$//"
+    | cut -d= -f2- | sed -E -e 's/^"([^"]*)".*$/\1/;t' -e "s/^'([^']*)'.*\$/\1/;t" \
+      -e 's/[[:space:]]+#.*$//' -e 's/[[:space:]]+$//'
 }

@@ -195,7 +195,7 @@ make docker-build-api   # build server only
 # Start services
 make docker-run         # full stack: web-app, server, db, prometheus, grafana, cadvisor
 make docker-run-core    # core only: web-app, server, db (no monitoring)
-make docker-run-db      # database only (ENV=development|staging|production)
+make docker-run-db      # database only; in a light worktree, main's
 
 # Logs
 make docker-migrate     # apply Alembic migrations (one-shot container)

@@ -21,7 +21,7 @@ Env file is selected by `APP_ENV`. Copy `server/.env.example` → `.env.developm
 
 ```bash
 make docker-run                            # dev stack: server + db (APP_ENV=development)
-make docker-run-db ENV=development         # database only
+make docker-run-db                         # database only; in a light worktree, main's
 make docker-logs ENV=development           # follow server + db logs
 make docker-stop ENV=development           # stop the stack, database included
 make docker-logs-server ENV=development    # follow the server container only
@@ -36,8 +36,8 @@ tree. Production runs from `docker-compose.prod.yml`, via the root `Makefile`.
 `docker-logs-server` and `docker-stop-server` delegate to
 `scripts/logs-docker.sh` and `scripts/stop-docker.sh`, which address the
 Compose *service* rather than a container name, which is Compose's to choose:
-every promoted worktree runs its own `server`. In a light worktree these targets
-refuse, and so does Alembic (root `CLAUDE.md`, **Parallel worktrees**).
+every promoted worktree runs its own `server`. In a light worktree
+`docker-run`, `docker-stop` and `docker-stop-server` refuse, and so does Alembic (root `CLAUDE.md`, **Parallel worktrees**).
 
 ### Database Migrations (Alembic)
 

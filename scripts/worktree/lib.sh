@@ -131,7 +131,13 @@ copy_env_files() { # copy_env_files <main checkout>
     if [ -f "$f" ]; then
       echo "    $f (kept)"
     elif [ -f "$main/$f" ]; then
-      cp -p "$main/$f" "$f"
+      # Spelled out: `set -e` is off inside a function called with `||`. A partial
+      # file would be kept by every later run.
+      if ! cp -p "$main/$f" "$f"; then
+        rm -f "$f"
+        echo "FAIL: could not copy $main/$f."
+        return 1
+      fi
       echo "    $f (copied from $main)"
     else
       echo "    $f (absent in the main checkout too; skipped)"
