@@ -11,7 +11,6 @@ from fastapi import (
     Request,
 )
 from fastapi.exceptions import RequestValidationError
-from slowapi.errors import RateLimitExceeded
 from sqlalchemy.exc import (
     DBAPIError,
     IntegrityError,
@@ -19,6 +18,7 @@ from sqlalchemy.exc import (
 )
 from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.exceptions import HTTPException
 
 from app.core.logging import logger
 from app.exceptions.base import (
@@ -39,9 +39,9 @@ def _integrity_diagnostics(exc: IntegrityError) -> tuple[Optional[str], Optional
     app runs asyncpg, so the second branch is the live one — a `.diag` lookup
     alone silently returns None here, which is what motivated the helper.
 
-    Never widen to `orig.detail` or `str(exc)`: both carry the offending values
-    ("Key (email)=(...) already exists.", SQLAlchemy's "[parameters: ...]"
-    suffix), which is the PII the caller is careful not to log.
+    Never widen to the driver error's `detail` or text: they carry the offending
+    values ("Key (email)=(...) already exists."), which is the PII the caller is
+    careful not to log.
     """
     orig = exc.orig
     diag = getattr(orig, "diag", None)
@@ -73,9 +73,9 @@ async def get_db_session(request: Request) -> AsyncGenerator[AsyncSession, None]
     except IntegrityError as e:
         await session.rollback()
         # logger.error(), not .exception(), against this repo's usual
-        # traceback-preserving convention (server/CLAUDE.md): the traceback ends
-        # in str(e) — SQLAlchemy's "[parameters: ...]" suffix — which on a
-        # unique violation over a PII column puts that value in the logs. The
+        # traceback-preserving convention (server/CLAUDE.md): the traceback
+        # includes asyncpg's own error, whose DETAIL line on a unique violation
+        # over a PII column puts that value in the logs. The
         # constraint name is the actionable non-PII datum, and correlation_id
         # still ties the record to its request. It stays out of the raised
         # exception's context, which reaches API clients.
@@ -88,20 +88,22 @@ async def get_db_session(request: Request) -> AsyncGenerator[AsyncSession, None]
         raise DatabaseConflictError(
             "Database constraint violation",
         ) from e
-    except (OperationalError, PoolTimeoutError) as e:
+    except (DBAPIError, PoolTimeoutError) as e:
         await session.rollback()
-        logger.exception("database_operational_error", error=str(e))
-        raise DatabaseConnectionError(
-            "Database connection or operational error",
-        ) from e
-    except DBAPIError as e:
-        await session.rollback()
+        # asyncpg reports most lost connections as an InterfaceError, so the flag
+        # SQLAlchemy sets is what tells them apart.
+        if isinstance(e, (OperationalError, PoolTimeoutError)) or e.connection_invalidated:
+            logger.exception("database_operational_error", error=str(e))
+            raise DatabaseConnectionError(
+                "Database connection or operational error",
+            ) from e
         logger.exception("database_api_error", error=str(e))
         raise DatabaseError(
             "Database API error",
         ) from e
-    except (ServiceError, RequestValidationError, RateLimitExceeded):
+    except (ServiceError, RequestValidationError, HTTPException):
         # Each has its own exception handler, so none is a session failure.
+        # HTTPException includes the rate limiter's RateLimitExceeded.
         await session.rollback()
         raise
     except Exception as e:

@@ -29,6 +29,7 @@ async def initialize_database_engine() -> AsyncEngine:
         max_overflow=settings.database.MAX_OVERFLOW,
         pool_timeout=30,
         pool_recycle=1800,
+        hide_parameters=True,  # errors are logged, and a user row holds personal data
         echo=False,  # Set to True only when debugging SQL queries
     )
 

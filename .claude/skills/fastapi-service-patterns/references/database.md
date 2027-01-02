@@ -128,6 +128,8 @@ async def record_usage(session_factory: async_sessionmaker, user_id: str) -> Non
 background_tasks.add_task(record_usage, request.app.state.session_factory, user.id)
 ```
 
+Before a slow external call in a route that has only read so far, call `await db.close()` to give the connection back to the pool.
+
 A `yield` dependency that takes `DbSession` must be `scope="function"` as well, or FastAPI refuses to start:
 
 ```python
@@ -145,8 +147,8 @@ LedgerDep = Annotated[Ledger, Depends(get_ledger, scope="function")]
 `get_db_session` translates SQLAlchemy errors automatically — don't re-catch them in repository or service code:
 
 - `IntegrityError` → `DatabaseConflictError` (409)
-- `OperationalError`, and SQLAlchemy's `TimeoutError` when the pool is exhausted → `DatabaseConnectionError` (503)
-- `DBAPIError` → `DatabaseError` (500)
+- A lost connection, an exhausted pool (SQLAlchemy's `TimeoutError`) and any other `OperationalError` → `DatabaseConnectionError` (503)
+- Any other `DBAPIError` → `DatabaseError` (500)
 
 An unreachable server is a plain `OSError`, which is not translated: it is logged with its traceback and answered as a 500.
 

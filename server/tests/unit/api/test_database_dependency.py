@@ -4,7 +4,7 @@ from typing import Any, Optional
 from unittest.mock import MagicMock, patch
 
 import pytest
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.exceptions import RequestValidationError
 from httpx import ASGITransport, AsyncClient
 from slowapi.errors import RateLimitExceeded
@@ -121,6 +121,13 @@ class TestErrorLogging:
         exceeded = RateLimitExceeded(MagicMock(error_message=None, limit="1 per 1 minute"))
 
         assert await _post(events, route_error=exceeded) == 429
+        assert _session_errors(logger) == []
+        assert "rollback" in events
+
+    async def test_an_http_exception_is_not_logged_as_a_session_error(self, logger):
+        events: list[str] = []
+
+        assert await _post(events, route_error=HTTPException(status_code=404)) == 404
         assert _session_errors(logger) == []
         assert "rollback" in events
 

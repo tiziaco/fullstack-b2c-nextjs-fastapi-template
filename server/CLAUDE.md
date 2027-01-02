@@ -145,12 +145,19 @@ an error.
   task that needs the database opens its own session from `request.app.state.session_factory`.
 - **A `yield` dependency that takes `DbSession` must be `scope="function"` too.** FastAPI
   refuses to start otherwise, because a request-scoped one would outlive the session.
+- **Close the session before a slow external call.** When a route has only read so far,
+  `await db_session.close()` gives the connection back to the pool; `chat()` does this before
+  the LLM call. Values already loaded stay readable.
 
-On a `ServiceError`, a request validation error or a rate limit (429) the session rolls
-back without logging: each has its own handler. Database errors have
-their own events; anything else is logged as `database_session_error` with its traceback. That includes an unreachable database server:
-asyncpg raises a plain `OSError`, which failed calls to other services also are, so the
-client gets a 500. A lost connection or an exhausted pool is a 503.
+On a `ServiceError`, a request validation error or an `HTTPException` (rate limits
+included) the session rolls back without logging: each has its own handler. Database
+errors have their own events, and a lost connection or an exhausted pool is a 503.
+Anything else is logged as `database_session_error` with its traceback. That includes an
+unreachable database server: asyncpg raises a plain `OSError`, which failed calls to other
+services also are, so the client gets a 500.
+
+The engine sets `hide_parameters=True`, so SQLAlchemy's error text, which is logged, leaves
+out the values of a statement.
 
 ---
 
