@@ -23,7 +23,7 @@ pnpm test:watch    # watch mode
 make test-web      # same, from the repo root
 ```
 
-Nothing gates on the suite — no CI step, no pre-push hook — so run it yourself.
+The pre-push hook runs the suite when `web-app/` changed; no CI step does.
 
 ## Does a component earn a test?
 

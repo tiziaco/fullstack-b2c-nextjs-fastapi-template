@@ -54,7 +54,7 @@ help:
 	@echo "  make worktree-clean     - In a linked worktree: stop its dev servers, remove its containers, volume, images"
 	@echo ""
 	@echo "Checks:"
-	@echo "  make check              - Lint and format-check both sides (what the pre-push hook runs)"
+	@echo "  make check              - Lint and format-check both sides (pre-push runs these, plus test-web)"
 	@echo "  make check-server       - ruff check + ruff format --check"
 	@echo "  make check-web          - pnpm lint + pnpm format:check"
 	@echo "  make test-web           - Vitest unit and component tests (web-app)"
@@ -192,7 +192,7 @@ check-web:
 
 # Tests are a separate category from `check`, which is read-only lint/format.
 # The server side is `cd server && make test`; this is the web equivalent.
-# Nothing gates on it yet — no CI step and no pre-push hook.
+# The pre-push hook runs it when web-app/ changed; no CI step does.
 #
 # No NODE_ENV here on purpose: this Makefile `-include`s and exports
 # web-app/apps/web/.env.local, so whatever that file holds lands in the test
