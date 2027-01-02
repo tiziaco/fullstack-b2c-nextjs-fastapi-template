@@ -24,10 +24,12 @@ export function ServerHealthIndicator() {
     )
   }
 
+  const isHealthy = !error && status?.status === "healthy"
+
   const statusColor =
     error || !status
       ? "bg-red-500"
-      : status.status === "healthy"
+      : isHealthy
         ? "bg-green-500"
         : status.status === "degraded"
           ? "bg-yellow-500"
@@ -39,7 +41,7 @@ export function ServerHealthIndicator() {
         <div
           className={cn("size-2 rounded-full transition-colors", statusColor)}
         />
-        {status?.status === "healthy" && (
+        {isHealthy && (
           <div
             className={cn(
               "absolute inset-0 size-2 rounded-full animate-ping",

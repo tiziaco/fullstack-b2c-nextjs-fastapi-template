@@ -117,6 +117,20 @@ describe("ServerHealthIndicator", () => {
 
     expect(dotClasses()).toContain("bg-red-500")
   })
+
+  it("does not ping when an error sits beside a stale healthy payload", () => {
+    // The API died after a healthy response: the query keeps the old data next
+    // to the new error.
+    useServerStatus.mockReturnValue({
+      status: readiness("healthy"),
+      isLoading: false,
+      error: new Error("boom"),
+    })
+    render(<ServerHealthIndicator />)
+
+    expect(dotClasses()).toContain("bg-red-500")
+    expect(document.querySelector(".animate-ping")).toBeNull()
+  })
 })
 
 describe("ServerHealthIndicator, development detail", () => {
