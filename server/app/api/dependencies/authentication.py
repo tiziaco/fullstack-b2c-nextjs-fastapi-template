@@ -7,6 +7,7 @@ from typing import Annotated
 
 from fastapi import Depends, Request
 from fastapi.security import OAuth2AuthorizationCodeBearer
+from sqlalchemy.exc import DBAPIError
 
 from app.api.dependencies.database import DbSession
 from app.core.config import settings
@@ -49,6 +50,9 @@ async def get_current_user(
         user = await user_service.resolve_user(clerk_id, session)
         request.state.user_id = user.id
         bind_context(user_id=user.id)
+    except DBAPIError:
+        # get_db_session logs and translates it.
+        raise
     except Exception as e:
         logger.error("user_provisioning_failed", clerk_id=clerk_id, error=str(e))
         raise AuthenticationError("Failed to provision user") from e

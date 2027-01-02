@@ -146,8 +146,8 @@ an error.
 - **A `yield` dependency that takes `DbSession` must be `scope="function"` too.** FastAPI
   refuses to start otherwise, because a request-scoped one would outlive the session.
 
-On a `ServiceError` or a request validation error the session rolls back without logging,
-since their own handlers log them. Any other non-database exception is logged as
+On a `ServiceError`, a request validation error or a rate limit (429) the session rolls
+back without logging: each has its own handler. Any other non-database exception is logged as
 `database_session_error` with its traceback.
 
 ---
@@ -259,7 +259,8 @@ mechanically. It needs no database.
   ```python
   async def endpoint(user: Annotated[User, Depends(get_current_user)]):
   ```
-- Users are JIT-provisioned in the local DB on first request via `UserService`
+- Users are JIT-provisioned in the local DB on first request via `UserService`. A failure there
+  is a 401, except a SQLAlchemy `DBAPIError`, which `get_db_session` logs and translates
 - Conversation ownership enforced by the `UserConversation` dependency
 
 **Role gating** is separate from identity. `CurrentRole` reads the `role` claim off

@@ -1,11 +1,15 @@
-"""Tests for role-based dependencies in app.api.dependencies.authentication."""
+"""Tests for the dependencies in app.api.dependencies.authentication."""
 
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from fastapi import FastAPI
+from httpx import ASGITransport, AsyncClient
+from sqlalchemy.exc import DBAPIError, IntegrityError, OperationalError
 
-from app.api.dependencies.authentication import get_current_role
-from app.exceptions.base import AuthorizationError
+from app.api.dependencies.authentication import CurrentUser, get_clerk_id, get_current_role
+from app.exceptions.base import AuthorizationError, ServiceError
+from app.exceptions.handlers import service_exception_handler
 from app.models.enums import Role
 
 pytestmark = pytest.mark.unit
@@ -33,3 +37,50 @@ class TestGetCurrentRole:
         request = _make_request_with_role("unknown_role")
         with pytest.raises(AuthorizationError, match="Unknown role"):
             await get_current_role(request)
+
+
+async def _get_me(error: Exception) -> tuple[int, list[str], list[str]]:
+    """Resolve the current user with `error` raised inside, over the real get_db_session.
+
+    Returns the status, and the events logged by the session and by the auth dependency.
+    """
+    app = FastAPI()
+    app.state.session_factory = lambda: AsyncMock()
+    app.add_exception_handler(ServiceError, service_exception_handler)
+    app.dependency_overrides[get_clerk_id] = lambda: "user_abc"
+
+    @app.get("/me")
+    async def me(user: CurrentUser) -> None: ...
+
+    with (
+        patch("app.api.dependencies.authentication.user_service.resolve_user", new=AsyncMock(side_effect=error)),
+        patch("app.api.dependencies.database.logger") as session_logger,
+        patch("app.api.dependencies.authentication.logger") as auth_logger,
+    ):
+        transport = ASGITransport(app=app, raise_app_exceptions=False)
+        async with AsyncClient(transport=transport, base_url="http://test") as client:
+            status = (await client.get("/me")).status_code
+
+    return (
+        status,
+        [call.args[0] for call in session_logger.method_calls],
+        [call.args[0] for call in auth_logger.method_calls],
+    )
+
+
+class TestGetCurrentUserFailures:
+    @pytest.mark.parametrize(
+        "error_class,status,event",
+        [
+            (OperationalError, 503, "database_operational_error"),
+            (IntegrityError, 409, "database_integrity_error"),
+            (DBAPIError, 500, "database_api_error"),
+        ],
+    )
+    async def test_a_database_error_is_logged_and_translated_by_the_session(self, error_class, status, event):
+        error = error_class("SELECT ...", {}, Exception("driver error"))
+
+        assert await _get_me(error) == (status, [event], [])
+
+    async def test_any_other_failure_is_a_401(self):
+        assert await _get_me(RuntimeError("no email")) == (401, [], ["user_provisioning_failed"])
