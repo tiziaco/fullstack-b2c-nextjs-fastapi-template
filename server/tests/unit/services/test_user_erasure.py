@@ -48,7 +48,8 @@ async def test_erase_user_runs_full_cascade(session):
 
     assert checkpoints.await_count == 2
     mem.assert_awaited_once_with("11111111-2222-3333-4444-555555555555")
-    session.commit.assert_awaited_once()
+    # The request's DbSession commits the cascade.
+    session.commit.assert_not_awaited()
 
 
 async def test_erase_user_anonymizes_the_row(session):

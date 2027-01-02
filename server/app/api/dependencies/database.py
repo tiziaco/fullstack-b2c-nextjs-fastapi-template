@@ -48,7 +48,16 @@ def _integrity_diagnostics(exc: IntegrityError) -> tuple[Optional[str], Optional
 
 
 async def get_db_session(request: Request) -> AsyncGenerator[AsyncSession, None]:
-    """Core dependency for database sessions."""
+    """One session and one transaction per request.
+
+    `DbSession` uses this with `scope="function"`, so the code after `yield`
+    runs once the route has returned and before the response is sent. A failed
+    commit therefore still reaches the exception handlers and the client.
+
+    The session is closed by the time a streaming body or a background task
+    runs. They may read attributes that are already loaded, because the session
+    factory sets `expire_on_commit=False`, but they must not use the session.
+    """
     if not hasattr(request.app.state, "session_factory"):
         logger.error("session_factory_not_initialized")
         raise RuntimeError("Database session factory not initialized")
@@ -95,4 +104,4 @@ async def get_db_session(request: Request) -> AsyncGenerator[AsyncSession, None]
         await session.close()
 
 
-DbSession = Annotated[AsyncSession, Depends(get_db_session)]
+DbSession = Annotated[AsyncSession, Depends(get_db_session, scope="function")]

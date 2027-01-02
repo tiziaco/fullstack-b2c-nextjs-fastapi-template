@@ -97,9 +97,13 @@ class UserService:
         Idempotent: on a second run the conversation list is empty, mem0
         deletion is a no-op, and the row is already anonymised.
 
+        Call it last. Checkpoint and memory deletion cannot be rolled back, so
+        an error after this call would undo the database changes but not those.
+
         Args:
             user: The user to erase. Must be attached to `session`.
-            session: Database session. Committed by this method.
+            session: Database session. Flushed here, committed by the caller's
+                `DbSession`.
         """
         conversation_ids = await conversation_service.soft_delete_all_user_conversations(session, user.id)
         for conv_id in conversation_ids:
@@ -112,7 +116,7 @@ class UserService:
         await session.refresh(user, attribute_names=["conversations"])
         user.anonymize_user()
         session.add(user)
-        await session.commit()
+        await session.flush()
 
         logger.info(
             "user_erased",
