@@ -15,7 +15,8 @@ make staging          # uvicorn in staging env
 make prod             # uvicorn in production env
 ```
 
-Env file is selected by `APP_ENV`. Copy `server/.env.example` → `.env.development` before first run.
+Env file is selected by `APP_ENV`. Unset means development; a value it does not recognise
+stops the app at startup. Copy `server/.env.example` → `.env.development` before first run.
 
 ### Server-only Docker
 
@@ -130,6 +131,36 @@ schemas, dispatch and handlers all live together so the flow reads top to bottom
 
 ---
 
+## Database Transactions
+
+`get_db_session` opens one session per request and is the only thing that commits it.
+`DbSession` is `Depends(get_db_session, scope="function")`, so the commit runs after the
+route returns and before the response is sent: a commit that fails reaches the client as
+an error.
+
+- **Services and repositories `flush()`, never `commit()`.**
+- **Streaming bodies and background tasks run after the session has closed.** They may
+  read attributes already loaded, because the session factory sets
+  `expire_on_commit=False`. They must not query, write, or load a relationship on it. A
+  task that needs the database opens its own session from `request.app.state.session_factory`.
+- **A `yield` dependency that takes `DbSession` must be `scope="function"` too.** FastAPI
+  refuses to start otherwise, because a request-scoped one would outlive the session.
+- **Close the session before a slow external call.** When a route has only read so far,
+  `await db_session.close()` gives the connection back to the pool; `chat()` does this before
+  the LLM call. Values already loaded stay readable.
+
+On a `ServiceError`, a request validation error or an `HTTPException` (rate limits
+included) the session rolls back without logging: each has its own handler. Database
+errors have their own events, and a lost connection or an exhausted pool is a 503.
+Anything else is logged as `database_session_error` with its traceback. That includes an
+unreachable database server: asyncpg raises a plain `OSError`, which failed calls to other
+services also are, so the client gets a 500.
+
+The engine sets `hide_parameters=True`, so SQLAlchemy's error text, which is logged, leaves
+out the values of a statement.
+
+---
+
 ## Logging (structlog)
 
 ```python
@@ -237,7 +268,8 @@ mechanically. It needs no database.
   ```python
   async def endpoint(user: Annotated[User, Depends(get_current_user)]):
   ```
-- Users are JIT-provisioned in the local DB on first request via `UserService`
+- Users are JIT-provisioned in the local DB on first request via `UserService`. A failure there
+  is a 401, except a `SQLAlchemyError` or `OSError`, which `get_db_session` logs and answers
 - Conversation ownership enforced by the `UserConversation` dependency
 
 **Role gating** is separate from identity. `CurrentRole` reads the `role` claim off
@@ -330,7 +362,8 @@ When a user is deleted (`DELETE /api/v1/auth/me`), in order:
 5. User PII anonymized via `AnonymizableMixin.anonymize_user()`
 
 Steps 2–5 are `UserService.erase_user()`, shared with the `user.deleted` webhook. 3 and 4
-must come before 5: anonymizing destroys the identifiers they are keyed by.
+must come before 5: anonymizing destroys the identifiers they are keyed by. `erase_user()`
+does not commit, so call it last: 3 and 4 cannot be rolled back.
 
 Rules:
 - Never use `SoftDeleteMixin` on `User` — it leaves PII in the DB

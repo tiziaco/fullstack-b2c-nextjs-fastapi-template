@@ -39,18 +39,30 @@ class Environment(str, Enum):
 def get_environment() -> Environment:
     """Get the current environment.
 
+    Unset means development. A typo such as "production " raises, so the app
+    fails at startup instead of running as development.
+
     Returns:
         Environment: The current environment (development, staging, production, or test)
+
+    Raises:
+        ValueError: If APP_ENV is set to a value that is not recognised.
     """
-    match os.getenv("APP_ENV", "development").lower():
+    value = os.getenv("APP_ENV")
+    if value is None:
+        return Environment.DEVELOPMENT
+
+    match value.lower():
         case "production" | "prod":
             return Environment.PRODUCTION
         case "staging" | "stage":
             return Environment.STAGING
         case "test":
             return Environment.TEST
-        case _:
+        case "development" | "dev":
             return Environment.DEVELOPMENT
+        case _:
+            raise ValueError(f"Unrecognised APP_ENV {value!r}: use development, staging, production or test")
 
 
 # Database Settings

@@ -43,7 +43,7 @@ tests/
 ├── unit/                                    # No DB, no network, no app startup
 │   ├── conftest.py                          # Unit fixtures
 │   ├── agents/                              # LangGraph tool execution, mem0 factory contract
-│   ├── api/                                 # Role-based auth dependencies, OpenAPI contract rules
+│   ├── api/                                 # Role-based auth dependencies, DB transaction boundary, OpenAPI contract rules
 │   ├── config/test_settings.py              # Environment resolution, AuthSettings
 │   ├── core/test_logging_third_party.py     # Rust-extension logging bridged into structlog
 │   ├── exceptions/                          # Exception hierarchy, metrics counter
@@ -56,8 +56,8 @@ tests/
 │   └── utils/                               # JWT verification (RS256, real keys), sanitization, graph helpers
 └── integration/                             # Requires a live DB (testcontainers)
     ├── conftest.py                          # Auth override, mock agent, test_user fixture
-    ├── api/                                 # Full route tests via TestClient — auth, admin, chatbot, conversations, health, webhooks
-    ├── dependencies/                        # DB session errors/RLS, conversation ownership, role-based access control
+    ├── api/                                 # Full route tests via TestClient — auth, admin, chatbot, conversations, health, webhooks, real commits
+    ├── dependencies/                        # DB session errors, conversation ownership, role-based access control
     ├── exceptions/test_handlers.py          # Exception → HTTP mapping, no info leakage
     └── services/                            # UserRepository, ConversationService, UserService JIT provisioning
 ```

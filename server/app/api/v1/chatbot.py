@@ -12,6 +12,7 @@ from app.agents.shared.checkpointing import delete_conversation_checkpoints
 from app.api.dependencies.agent import ChatbotAgentDep
 from app.api.dependencies.authentication import CurrentUser
 from app.api.dependencies.conversation import UserConversation
+from app.api.dependencies.database import DbSession
 from app.core.config import settings
 from app.core.limiter import limiter
 from app.core.logging import logger
@@ -41,6 +42,7 @@ async def chat(
     chat_request: ChatRequest,
     user: CurrentUser,
     agent: ChatbotAgentDep,
+    db_session: DbSession,
 ):
     """Process a chat request using LangGraph."""
     logger.info(
@@ -48,6 +50,9 @@ async def chat(
         conversation_id=conversation.id,
         message_length=len(chat_request.message),
     )
+
+    # Nothing is written here, so give the connection back before the slow LLM call.
+    await db_session.close()
 
     user_message = Message(role="user", content=chat_request.message)
     result = await agent.get_response([user_message], conversation.id, user_id=user.id)

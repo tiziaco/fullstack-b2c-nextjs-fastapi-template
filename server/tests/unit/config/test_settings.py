@@ -19,8 +19,7 @@ class TestGetEnvironment:
             ("stage", Environment.STAGING),
             ("test", Environment.TEST),
             ("development", Environment.DEVELOPMENT),
-            ("dev", Environment.DEVELOPMENT),  # falls to default case
-            ("unknown", Environment.DEVELOPMENT),
+            ("dev", Environment.DEVELOPMENT),
             ("PRODUCTION", Environment.PRODUCTION),  # case insensitive
             ("Test", Environment.TEST),
         ],
@@ -31,8 +30,7 @@ class TestGetEnvironment:
             "stage",
             "test",
             "development",
-            "dev-fallback",
-            "unknown-fallback",
+            "dev",
             "uppercase",
             "mixed-case",
         ],
@@ -44,6 +42,12 @@ class TestGetEnvironment:
     def test_default_when_unset(self, monkeypatch):
         monkeypatch.delenv("APP_ENV", raising=False)
         assert get_environment() == Environment.DEVELOPMENT
+
+    @pytest.mark.parametrize("env_value", ["unknown", "production ", "prd", ""])
+    def test_unrecognised_value_raises(self, monkeypatch, env_value):
+        monkeypatch.setenv("APP_ENV", env_value)
+        with pytest.raises(ValueError, match="APP_ENV"):
+            get_environment()
 
 
 class TestAuthSettings:
