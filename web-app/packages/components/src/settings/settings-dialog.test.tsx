@@ -100,10 +100,13 @@ describe("SettingsDialog layout classes", () => {
     return slot("dialog-content")
   }
 
-  it("keeps the primitive's side gutter and widens only from sm", async () => {
+  it("keeps a side gutter at every width and widens from sm", async () => {
     const dialog = await openDialog()
 
-    expect(dialog).toHaveClass("max-w-[calc(100%-2rem)]", "sm:max-w-2xl")
+    expect(dialog).toHaveClass(
+      "max-w-[calc(100%-2rem)]",
+      "sm:max-w-[min(42rem,calc(100%-2rem))]",
+    )
     expect(dialog).not.toHaveClass("max-w-2xl!")
     expect(dialog).not.toHaveClass("sm:max-w-md")
   })

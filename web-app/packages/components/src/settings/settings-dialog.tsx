@@ -57,7 +57,7 @@ export function SettingsDialog({
           )
         }
       />
-      <DialogContent className="h-[min(31.25rem,calc(100dvh-2rem))] p-0 gap-0 overflow-hidden sm:max-w-2xl">
+      <DialogContent className="h-[min(31.25rem,calc(100dvh-2rem))] p-0 gap-0 overflow-hidden sm:max-w-[min(42rem,calc(100%-2rem))]">
         <div className="flex h-full min-h-0 min-w-0 max-sm:flex-col">
           {/* Below sm the rail is a row of tabs; its right padding clears the
               close button. */}
