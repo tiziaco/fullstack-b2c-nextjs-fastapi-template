@@ -82,7 +82,7 @@ cp apps/web/.env.example apps/web/.env.local
 ```bash
 pnpm lint            # ESLint in the app and in packages/ui, packages/components, packages/auth
 pnpm format          # Prettier --write (config: .prettierrc, semicolons off)
-pnpm format:check    # what the root pre-push hook runs
+pnpm format:check    # the root pre-push hook runs this, lint and the tests
 ```
 
 Prettier ignores Markdown and the generated client; orval formats the latter
@@ -93,7 +93,7 @@ through the same config, so `make gen-contract` and `pnpm format` agree.
 ## Testing
 
 Vitest + Testing Library in jsdom; one config at `vitest.config.mts` covers every package.
-Nothing gates on the suite — no CI step, no pre-push hook — so run it yourself:
+The root pre-push hook runs the suite when `web-app/` changed; no CI step does. By hand:
 `pnpm test`, or `make test-web` from the repo root.
 
 **Tests are co-located with their subjects.** `nav-sidebar.test.tsx` sits next to

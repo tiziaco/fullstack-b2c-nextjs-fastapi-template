@@ -122,7 +122,8 @@ not whatever `env_file:` the service declares.
 
 Each service has its own env file; `/run-stack` has the copy commands for a fresh clone.
 
-Required secrets: Clerk API keys, database credentials, OpenAI key, Langfuse key.
+Required secrets: Clerk API keys, database credentials, Langfuse key. `OPENAI_API_KEY` is
+only needed for the AI features; the server starts with it empty.
 
 The Clerk values are scripted rather than copied by hand — `make clerk-bootstrap-env`
 creates the application and fills them into all three files (creating any that are still
@@ -158,8 +159,9 @@ git config core.hooksPath .githooks
 Two hooks live there. `pre-commit` keeps the API contract in sync (see **API
 Contract** below). `pre-push` runs `make check-server` and `make check-web`
 for whichever side changed since the upstream branch: ruff and Prettier in
-check mode, plus ESLint. There is no CI for these, so the hook is the gate;
-`make check` runs both by hand and `git push --no-verify` skips it once.
+check mode, plus ESLint. For `web-app/` it then runs `make test-web` (Vitest).
+There is no CI for these, so the hook is the gate; `make check` and
+`make test-web` run them by hand and `git push --no-verify` skips the hook once.
 `.vscode/settings.json` formats on save with the same tools, so the hook
 rarely has anything to say.
 

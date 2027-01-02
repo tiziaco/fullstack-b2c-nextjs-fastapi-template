@@ -86,6 +86,61 @@ describe("SettingsDialog footerSlot", () => {
   })
 })
 
+// jsdom has no layout, so these pin the classes the layout depends on.
+describe("SettingsDialog layout classes", () => {
+  function slot(name: string) {
+    const element = document.querySelector(`[data-slot="${name}"]`)
+    if (!element) throw new Error(`no element with data-slot="${name}"`)
+    return element
+  }
+
+  async function openDialog() {
+    await open(<SettingsDialog tabs={TABS} footerSlot={<span>slot</span>} />)
+    await screen.findByText("General body")
+    return slot("dialog-content")
+  }
+
+  it("keeps a side gutter at every width and widens from sm", async () => {
+    const dialog = await openDialog()
+
+    expect(dialog).toHaveClass(
+      "max-w-[calc(100%-2rem)]",
+      "sm:max-w-[min(42rem,calc(100%-2rem))]",
+    )
+    expect(dialog).not.toHaveClass("max-w-2xl!")
+    expect(dialog).not.toHaveClass("sm:max-w-md")
+  })
+
+  it("caps its height to the viewport", async () => {
+    const dialog = await openDialog()
+
+    expect(dialog).toHaveClass("h-[min(31.25rem,calc(100dvh-2rem))]")
+    expect(dialog).not.toHaveClass("h-125")
+    // Without min-h-0 the grid row grows to fit tall content, and the dialog
+    // clips it instead of letting the content pane scroll.
+    expect(dialog.firstElementChild).toHaveClass("h-full", "min-h-0")
+  })
+
+  it("stacks the tabs above the content as a row below sm", async () => {
+    const dialog = await openDialog()
+    const rail = dialog.querySelector('[data-slot="sidebar"]')
+    const menu = dialog.querySelector('[data-slot="sidebar-menu"]')
+
+    expect(dialog.firstElementChild).toHaveClass("flex", "max-sm:flex-col")
+    // Without min-w-0 a long row of tabs widens the grid column past the
+    // dialog instead of scrolling.
+    expect(dialog.firstElementChild).toHaveClass("min-w-0")
+    expect(rail).toHaveClass("w-50", "max-sm:w-full", "max-sm:h-auto")
+    expect(menu).toHaveClass("flex-col", "max-sm:flex-row")
+  })
+
+  it("hides the footer slot below sm", async () => {
+    await openDialog()
+
+    expect(slot("sidebar-footer")).toHaveClass("max-sm:hidden")
+  })
+})
+
 describe("SettingsDialog with no tabs", () => {
   it("renders an empty title instead of crashing", async () => {
     // `tabs[0]?.id ?? ""` exists for this case, which nothing in the app has
