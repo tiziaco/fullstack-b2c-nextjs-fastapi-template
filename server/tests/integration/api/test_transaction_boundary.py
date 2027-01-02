@@ -135,3 +135,25 @@ async def test_chat_stream_reads_loaded_attributes_after_the_session_closes(
     events = [json.loads(line.removeprefix("data: ")) for line in response.text.split("\n") if line]
     assert [event["content"] for event in events] == ["Hi", ""]
     assert received == [(saved_user.conversation_id, saved_user.id)]
+
+
+async def test_chat_holds_no_connection_during_the_llm_call(
+    unauthenticated_client, test_engine, saved_user, signed_in, mock_agent
+):
+    """An LLM call is slow: a connection held through it can die, or exhaust the pool."""
+    checked_out = []
+    reply = mock_agent.get_response.return_value
+
+    async def get_response(messages, conversation_id, user_id):
+        checked_out.append((test_engine.pool.checkedout(), conversation_id, user_id))
+        return reply
+
+    mock_agent.get_response = get_response
+    app.dependency_overrides[get_chatbot_agent] = lambda: mock_agent
+
+    response = await unauthenticated_client.post(
+        f"/api/v1/chatbot/chat/{saved_user.conversation_id}", json={"message": "Hello"}
+    )
+
+    assert response.status_code == 200
+    assert checked_out == [(0, saved_user.conversation_id, saved_user.id)]
