@@ -57,13 +57,18 @@ export function SettingsDialog({
           )
         }
       />
-      <DialogContent className="max-w-2xl! h-125 p-0 gap-0 overflow-hidden">
-        <div className="flex h-full">
-          <Sidebar collapsible="none" className="w-50 border-r flex flex-col">
-            <SidebarContent className="p-3 mt-10 flex-1">
-              <SidebarMenu>
+      <DialogContent className="h-[min(31.25rem,calc(100dvh-2rem))] p-0 gap-0 overflow-hidden sm:max-w-2xl">
+        <div className="flex h-full min-h-0 min-w-0 max-sm:flex-col">
+          {/* Below sm the rail is a row of tabs; its right padding clears the
+              close button. */}
+          <Sidebar
+            collapsible="none"
+            className="w-50 border-r flex flex-col max-sm:h-auto max-sm:w-full max-sm:border-r-0 max-sm:border-b max-sm:pr-12"
+          >
+            <SidebarContent className="p-3 mt-10 flex-1 max-sm:mt-0">
+              <SidebarMenu className="max-sm:flex-row">
                 {tabs.map((tab) => (
-                  <SidebarMenuItem key={tab.id}>
+                  <SidebarMenuItem key={tab.id} className="max-sm:shrink-0">
                     <SidebarMenuButton
                       isActive={activeTab === tab.id}
                       onClick={() => setActiveTab(tab.id)}
@@ -75,7 +80,11 @@ export function SettingsDialog({
                 ))}
               </SidebarMenu>
             </SidebarContent>
-            {footerSlot && <SidebarFooter>{footerSlot}</SidebarFooter>}
+            {footerSlot && (
+              <SidebarFooter className="max-sm:hidden">
+                {footerSlot}
+              </SidebarFooter>
+            )}
           </Sidebar>
           <div className="flex-1 flex flex-col overflow-hidden">
             <div className="overflow-y-auto flex-1">
