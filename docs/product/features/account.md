@@ -58,9 +58,11 @@ not reach the copy](../../BUGS.md#removing-a-name-in-clerk-leaves-it-on-the-plat
 
 An account can be deleted in two ways:
 
-- **By its owner, through the API** (`DELETE /api/v1/auth/me`). No screen in the web app
-  calls it.
-- **By deleting the user in Clerk.** This reaches the platform through the webhooks.
+- **In Clerk**: by its owner, in the profile window, or by whoever runs the platform, in
+  Clerk's dashboard. The platform erases its data when the `user.deleted` webhook arrives, so
+  [the webhook must be set up](../../setup/clerk-webhooks.md). The owner's option also needs
+  self-deletion allowed in the Clerk instance; the committed settings do not set it.
+- **Through the API** (`DELETE /api/v1/auth/me`). No screen in the web app calls it.
 
 Both run the same erasure, and it cannot be undone. It is meant to remove:
 
@@ -77,6 +79,4 @@ each other. What else stays, and why that is not full anonymisation:
 
 - **Should sign-up assign the `user` role?** It matters as soon as an endpoint requires
   `user`, because every new account would be refused.
-- **Where does a person delete their account in the web app?** Either a screen that calls the
-  API, or Clerk's own profile window.
 - **What should remain after erasure?** See [`TODO.md`](../../TODO.md#decide-what-remains-after-erasure).
