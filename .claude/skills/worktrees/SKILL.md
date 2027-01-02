@@ -95,6 +95,9 @@ scripts write into the worktree's env files:
   origins; extra ones main lists are not carried over.
 - **No free slot?** Setup still finishes, on main's ports: edit and test there, but don't
   run the app while main does. Remove a finished worktree and re-run setup.
+  A promoted worktree fails instead: its database would get main's port.
+- **"COMPOSE_PROJECT_NAME in its .env is …"** in a promoted worktree: its `.env` was replaced
+  by main's. Put back the name the message describes, then run `make worktree-setup`.
 - **Main's ports changed?** Re-run `make worktree-setup` in each worktree.
 - **"another worktree setup holds …worktree-slot.lock"** with none running: an interrupted
   setup left it. Remove the folder the message names.

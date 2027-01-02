@@ -26,7 +26,10 @@ case "$NEED" in
     exit 1
     ;;
   stack)
-    if has_own_stack; then exit 0; fi
+    if has_own_stack; then
+      require_own_project || exit 1
+      exit 0
+    fi
     echo "FAIL: this worktree has no Docker stack of its own, so it can't run 'make $TARGET'."
     echo "Run the app natively ('make dev-db', then 'Dev: All'), or give the worktree its"
     echo "own database and stack with 'make worktree-init'."

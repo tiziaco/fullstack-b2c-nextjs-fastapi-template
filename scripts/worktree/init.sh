@@ -52,18 +52,19 @@ else
   # The project namespace is host-wide: `<prefix>-<dir>` can be another
   # project's name, whose volume worktree-clean's `down -v` would then delete.
   if ! docker info > /dev/null 2>&1; then
-    echo "WARNING: Docker is unreachable; not checking that compose project $PROJECT is unused."
-  else
-    label="label=com.docker.compose.project=$PROJECT"
-    owned="$(docker ps -a --filter "$label" --format '{{.Names}}'; docker volume ls -q --filter "$label")"
-    if [ -n "$owned" ]; then
-      echo "FAIL: Docker already has containers or volumes under compose project $PROJECT:"
-      echo "$owned" | sed 's/^/    /'
-      echo "Rename this worktree's directory ('git worktree move') and re-run. Only if they"
-      echo "are left over from a worktree you deleted, remove them ('docker rm -f',"
-      echo "'docker volume rm') and re-run."
-      exit 1
-    fi
+    echo "FAIL: Docker is unreachable, so init can't check that compose project $PROJECT is"
+    echo "unused. Start Docker and re-run."
+    exit 1
+  fi
+  label="label=com.docker.compose.project=$PROJECT"
+  owned="$(docker ps -a --filter "$label" --format '{{.Names}}'; docker volume ls -q --filter "$label")"
+  if [ -n "$owned" ]; then
+    echo "FAIL: Docker already has containers or volumes under compose project $PROJECT:"
+    echo "$owned" | sed 's/^/    /'
+    echo "Rename this worktree's directory ('git worktree move') and re-run. Only if they"
+    echo "are left over from a worktree you deleted, remove them ('docker rm -f',"
+    echo "'docker volume rm') and re-run."
+    exit 1
   fi
 
   # WORKTREE_DB last: until it says `own`, the migration guard and the Docker

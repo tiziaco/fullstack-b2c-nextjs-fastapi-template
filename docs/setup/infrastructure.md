@@ -58,7 +58,8 @@ Stop the stack with `make docker-stop` **before** pulling, then pick one:
 
 - **Keep the old ports.** In `.env`, set `WEB_HOST_PORT=3000` and `API_HOST_PORT=8100`. Your
   other env files already match.
-- **Move to the new ones.** In `server/.env.development`, set `POSTGRES_PORT=4906` and
+- **Move to the new ones.** In `.env`, set `WEB_HOST_PORT=4900` and `API_HOST_PORT=4904`; the
+  old example set the web port to 3000. In `server/.env.development`, set `POSTGRES_PORT=4906` and
   `ALLOWED_ORIGINS='["http://localhost:4900", "http://localhost:4904"]'`. In
   `web-app/apps/web/.env.local`, set `NEXT_PUBLIC_API_URL=http://localhost:4904`. Then run
   `make docker-build-web`, and `make clerk-bootstrap-oauth` if you use Swagger's Authorize

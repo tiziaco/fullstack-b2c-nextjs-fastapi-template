@@ -28,6 +28,8 @@ if ! is_main_checkout && ! has_own_stack; then
     -u POSTGRES_PORT -u APP_ENV make -C "$MAIN" docker-run-db
 fi
 
+if ! is_main_checkout; then require_own_project || exit 1; fi
+
 if [ ! -f "$SERVER_ENV" ]; then
   echo "FAIL: $SERVER_ENV not found. Copy server/.env.example to it and fill it in."
   exit 1

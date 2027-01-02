@@ -59,6 +59,7 @@ make_repo() {
 #!/usr/bin/env bash
 echo "docker $*" >> "$DOCKER_LOG"
 case "$*" in
+  info) [ ! -e "$STUB/docker_down" ] || exit 1 ;;
   "volume ls"*) cat "$STUB/volumes" 2>/dev/null ;;
   "ps"*working_dir*) cat "$STUB/working_dirs" 2>/dev/null ;;
   "ps"*project=myrepo\ *service=db*) cat "$STUB/main_db" 2>/dev/null ;;
@@ -264,6 +265,18 @@ t_init_name_taken() {
   eq "$(raw "$WT/server/.env.development" WORKTREE_DB)" shared db
 }
 
+# Unchecked, the name could be another project's, whose volume clean would delete.
+t_init_docker_down() {
+  add_worktree a
+  touch "$STUB/docker_down"
+  ko script init "$WT"
+  has "$OUT" "Docker is unreachable"
+  eq "$(raw "$WT/server/.env.development" WORKTREE_DB)" shared db
+  eq "$(raw "$WT/.env" COMPOSE_PROJECT_NAME)" "" project
+  rm "$STUB/docker_down"
+  ok script init "$WT"
+}
+
 t_init_name_used_by_worktree() {
   add_worktree a
   ok script init "$WT"
@@ -279,6 +292,52 @@ t_init_no_slot_left() {
   ko script init "$WT"
   has "$OUT" "no free slot"
   eq "$(raw "$WT/server/.env.development" WORKTREE_DB)" shared db
+}
+
+# A promoted worktree that lost its .env gets main's copy, and main's project in it.
+t_promoted_lost_env() {
+  add_worktree a
+  ok script init "$WT"
+  local name
+  for name in "" main-stack; do
+    printf 'WEB_HOST_PORT=24900\nCOMPOSE_PROJECT_NAME=%s\n' "$name" > "$REPO/.env"
+    rm "$WT/.env"
+    ko script setup "$WT"
+    has "$OUT" "COMPOSE_PROJECT_NAME"
+    ko script init "$WT"
+    has "$OUT" "COMPOSE_PROJECT_NAME"
+  done
+  sed 's/^COMPOSE_PROJECT_NAME=.*/COMPOSE_PROJECT_NAME=myrepo-a/' "$WT/.env" > "$WT/.env.new"
+  mv "$WT/.env.new" "$WT/.env"
+  ok script setup "$WT"
+  eq "$(raw "$WT/server/.env.development" POSTGRES_PORT)" 24916 postgres
+}
+
+# Copied by hand, so neither setup nor init runs before the Docker targets do.
+t_promoted_copied_env() {
+  add_worktree a
+  ok script init "$WT"
+  echo COMPOSE_PROJECT_NAME=main-stack >> "$REPO/.env"
+  cp "$REPO/.env" "$WT/.env"
+  : > "$DOCKER_LOG"
+  local target
+  for target in docker-run-db dev-db docker-run-core docker-stop docker-migrate; do
+    ko make -C "$WT" "$target"
+    has "$OUT" "COMPOSE_PROJECT_NAME"
+  done
+  eq "$(cat "$DOCKER_LOG")" "" "docker calls"
+}
+
+# Without a slot, its database port would be main's.
+t_promoted_no_slot_left() {
+  add_worktree a; local a=$WT
+  ok script init "$a"
+  sed '/^WORKTREE_SLOT=/d' "$a/.env" > "$a/.env.new"
+  mv "$a/.env.new" "$a/.env"
+  fill_slots
+  ko script setup "$a"
+  has "$OUT" "no free slot"
+  eq "$(raw "$a/server/.env.development" POSTGRES_PORT)" 24916 postgres
 }
 
 t_init_in_main() { ko script init "$REPO"; has "$OUT" "main checkout"; }

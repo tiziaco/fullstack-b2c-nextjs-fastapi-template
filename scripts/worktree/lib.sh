@@ -102,6 +102,23 @@ has_slot() { [[ "$(read_key "$ROOT_ENV" WORKTREE_SLOT)" =~ ^[1-9]$ ]]; }
 # Anything but `own` counts as shared, so a missing value is the safe one.
 has_own_stack() { [ "$(read_key "$SERVER_ENV" WORKTREE_DB)" = own ]; }
 
+# A promoted worktree's .env can be main's again, re-created by setup or copied by
+# hand. Compose would then act on main's project, or on a new one if main's name is
+# unset. Not derived again: the folder may have been renamed since promotion. Not
+# matched against `<prefix>-`: the prefix changes when main's folder is renamed.
+require_own_project() {
+  has_own_stack || return 0
+  local project prefix
+  project="$(read_key "$ROOT_ENV" COMPOSE_PROJECT_NAME)"
+  prefix="$(project_prefix 2>/dev/null)"
+  if [ -n "$project" ] && [ "$project" != "$prefix" ]; then return 0; fi
+  echo "FAIL: this worktree has its own database, but COMPOSE_PROJECT_NAME in its .env is"
+  echo "'$project', which is not its own project. Set it back to the name it was promoted"
+  echo "with, usually $prefix-<folder>: 'docker volume ls' lists it as <name>_postgres-data."
+  echo "Then run: make worktree-setup"
+  return 1
+}
+
 base_port() { # base_port <main checkout> <file> <key> <default>
   local v
   v="$(read_key "$1/$2" "$3")"
@@ -228,10 +245,17 @@ prepare_worktree() {
   require_main_checkout || return 1
   main="$(main_checkout)"
   copy_env_files "$main" || return 1
+  require_own_project || return 1
   web="$(base_port "$main" "$ROOT_ENV" WEB_HOST_PORT 4900)" || return 1
   api="$(base_port "$main" "$ROOT_ENV" API_HOST_PORT 4904)" || return 1
   db="$(base_port "$main" "$SERVER_ENV" POSTGRES_PORT 4906)" || return 1
   claim_slot "$web" "$api" "$db" || return 1
+  if [ -z "$SLOT" ] && has_own_stack; then
+    echo "FAIL: no free slot between 1 and $MAX_SLOT, and without one this worktree's database"
+    echo "would get main's port. Remove a finished worktree ('make worktree-clean', then"
+    echo "'git worktree remove') and re-run this."
+    return 1
+  fi
 
   offset=$((STEP * ${SLOT:-0}))
   WEB_PORT=$((web + offset))
