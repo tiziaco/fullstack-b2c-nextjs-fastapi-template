@@ -159,7 +159,7 @@ describe("MenuNavigator, collapsible branch", () => {
   })
 
   // Documents current behaviour, which is a bug rather than a design choice.
-  // See web-app/docs/bugs.md, "Sidebar nav sub-items never render".
+  // See docs/BUGS.md, "Sidebar nav sub-items never render".
   //
   // <Collapsible> is rendered with no `defaultOpen`, and nothing anywhere in
   // the app renders a <CollapsibleTrigger> — it is exported from @app/ui but

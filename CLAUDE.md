@@ -37,6 +37,9 @@ app/
 
 See `server/CLAUDE.md` and `web-app/CLAUDE.md` for service-specific conventions.
 
+Read a feature's doc in `docs/product/features/` before designing a change to it. Planned work
+is in `docs/ROADMAP.md`, known bugs in `docs/BUGS.md`, deferred decisions in `docs/TODO.md`.
+
 ---
 
 ## Running the Stack

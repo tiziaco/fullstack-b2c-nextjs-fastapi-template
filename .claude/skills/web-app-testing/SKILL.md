@@ -119,7 +119,7 @@ Vitest — they need a live server and a database.
 ## Tests that pin known-wrong behaviour
 
 Some tests assert behaviour that is **known to be wrong**, so that a fix is what makes them change.
-Those are recorded in [`web-app/docs/bugs.md`](../../../web-app/docs/bugs.md); a test asserting a bug
+Those are recorded in [`docs/BUGS.md`](../../../docs/BUGS.md); a test asserting a bug
 names the entry in a comment.
 
 Before "fixing" a test that looks wrong, check whether it is one of these.
