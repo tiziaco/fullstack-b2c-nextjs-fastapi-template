@@ -7,6 +7,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 from httpx import ASGITransport, AsyncClient
+from slowapi.errors import RateLimitExceeded
 from sqlalchemy.exc import IntegrityError
 
 from app.api.dependencies.database import DbSession
@@ -111,6 +112,14 @@ class TestErrorLogging:
         events: list[str] = []
 
         assert await _post(events, path="/items/not-a-number") == 422
+        assert _session_errors(logger) == []
+        assert "rollback" in events
+
+    async def test_a_429_is_not_logged_as_a_session_error(self, logger):
+        events: list[str] = []
+        exceeded = RateLimitExceeded(MagicMock(error_message=None, limit="1 per 1 minute"))
+
+        assert await _post(events, route_error=exceeded) == 429
         assert _session_errors(logger) == []
         assert "rollback" in events
 
