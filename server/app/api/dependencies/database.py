@@ -18,10 +18,6 @@ from sqlalchemy.exc import (
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.logging import logger
-from app.database.context import (
-    clear_session_context,
-    set_session_context,
-)
 from app.exceptions.base import (
     DatabaseConflictError,
     DatabaseConnectionError,
@@ -59,10 +55,6 @@ async def get_db_session(request: Request) -> AsyncGenerator[AsyncSession, None]
 
     session = request.app.state.session_factory()
     try:
-        # Set RLS context if user is authenticated
-        if hasattr(request.state, "user_id"):
-            await set_session_context(session, request.state.user_id)
-
         yield session
         await session.commit()
     except IntegrityError as e:
@@ -100,8 +92,6 @@ async def get_db_session(request: Request) -> AsyncGenerator[AsyncSession, None]
         logger.exception("database_session_error", error=str(e))
         raise
     finally:
-        # Clear RLS context to prevent leaking to pooled connections
-        await clear_session_context(session)
         await session.close()
 
 
