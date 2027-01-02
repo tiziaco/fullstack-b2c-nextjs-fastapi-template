@@ -112,6 +112,34 @@ stmt = (
 
 ---
 
+## Transaction Boundary
+
+`get_db_session` commits once per request, after the route returns and before the response is sent. Services and repositories `flush()` and never `commit()`.
+
+Streaming bodies and background tasks run after the session has closed. They may read attributes already loaded, but must not use the session. Pass them plain values, or open a new session:
+
+```python
+async def record_usage(session_factory: async_sessionmaker, user_id: str) -> None:
+    async with session_factory() as session:
+        await usage_repository.create(session, user_id)
+        await session.commit()  # no DbSession here, so the task commits
+
+
+background_tasks.add_task(record_usage, request.app.state.session_factory, user.id)
+```
+
+A `yield` dependency that takes `DbSession` must be `scope="function"` as well, or FastAPI refuses to start:
+
+```python
+async def get_ledger(db: DbSession) -> AsyncGenerator[Ledger, None]:
+    yield Ledger(db)
+
+
+LedgerDep = Annotated[Ledger, Depends(get_ledger, scope="function")]
+```
+
+---
+
 ## Database Error Handling
 
 `get_db_session` translates SQLAlchemy errors automatically — don't re-catch them in repository or service code:

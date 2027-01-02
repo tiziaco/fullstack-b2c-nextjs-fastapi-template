@@ -37,7 +37,8 @@ This project has consistent patterns across services, exceptions, and API routes
   `None`. Copy `app/services/user/` for the service/repository split, not `app/services/conversation/`
 - Every domain has its own `exceptions.py`; always inherit from a category class
 - `raise ... from e` on every external error to preserve the traceback
-- `flush()` + `refresh()` after DB writes — never `commit()` (the session dep handles that)
+- `flush()` + `refresh()` after DB writes — never `commit()`. `DbSession` commits after the route returns, before the response is sent
+- Streaming bodies and background tasks run after the session has closed — see `references/database.md`
 - Rate-limited routes take a parameter named `request: Request` (slowapi finds it by name, not position)
 - `@limiter.limit(...)` on every route except webhook receivers, where a `429` provokes retries. `getMe` and `adminPing`
   currently have none; don't copy them for a new route

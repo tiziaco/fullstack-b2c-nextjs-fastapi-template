@@ -15,7 +15,8 @@ make staging          # uvicorn in staging env
 make prod             # uvicorn in production env
 ```
 
-Env file is selected by `APP_ENV`. Copy `server/.env.example` → `.env.development` before first run.
+Env file is selected by `APP_ENV`. Unset means development; a value it does not recognise
+stops the app at startup. Copy `server/.env.example` → `.env.development` before first run.
 
 ### Server-only Docker
 
@@ -127,6 +128,27 @@ schemas, dispatch and handlers all live together so the flow reads top to bottom
 - Pydantic models over raw dicts (RORO pattern)
 - File names: `lowercase_with_underscores.py`
 - All imports at the top of the file — never inside functions
+
+---
+
+## Database Transactions
+
+`get_db_session` opens one session per request and is the only thing that commits it.
+`DbSession` is `Depends(get_db_session, scope="function")`, so the commit runs after the
+route returns and before the response is sent: a commit that fails reaches the client as
+an error.
+
+- **Services and repositories `flush()`, never `commit()`.**
+- **Streaming bodies and background tasks run after the session has closed.** They may
+  read attributes already loaded, because the session factory sets
+  `expire_on_commit=False`. They must not query, write, or load a relationship on it. A
+  task that needs the database opens its own session from `request.app.state.session_factory`.
+- **A `yield` dependency that takes `DbSession` must be `scope="function"` too.** FastAPI
+  refuses to start otherwise, because a request-scoped one would outlive the session.
+
+On a `ServiceError` or a request validation error the session rolls back without logging,
+since their own handlers log them. Any other non-database exception is logged as
+`database_session_error` with its traceback.
 
 ---
 
@@ -330,7 +352,8 @@ When a user is deleted (`DELETE /api/v1/auth/me`), in order:
 5. User PII anonymized via `AnonymizableMixin.anonymize_user()`
 
 Steps 2–5 are `UserService.erase_user()`, shared with the `user.deleted` webhook. 3 and 4
-must come before 5: anonymizing destroys the identifiers they are keyed by.
+must come before 5: anonymizing destroys the identifiers they are keyed by. `erase_user()`
+does not commit, so call it last: 3 and 4 cannot be rolled back.
 
 Rules:
 - Never use `SoftDeleteMixin` on `User` — it leaves PII in the DB
