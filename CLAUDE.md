@@ -122,7 +122,8 @@ not whatever `env_file:` the service declares.
 
 Each service has its own env file; `/run-stack` has the copy commands for a fresh clone.
 
-Required secrets: Clerk API keys, database credentials, OpenAI key, Langfuse key.
+Required secrets: Clerk API keys, database credentials, Langfuse key. `OPENAI_API_KEY` is
+only needed for the AI features; the server starts with it empty.
 
 The Clerk values are scripted rather than copied by hand — `make clerk-bootstrap-env`
 creates the application and fills them into all three files (creating any that are still

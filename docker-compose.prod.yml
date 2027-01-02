@@ -86,7 +86,7 @@ services:
       # outside Docker). On the compose network db is reached on its CONTAINER
       # port, which is always 5432 — this file publishes no host binding at all.
       - POSTGRES_PORT=5432
-      # Migrations don't call an LLM; a missing key must not fail a deploy.
+      # Migrations don't receive webhooks; a missing signing secret must not fail them.
       - REQUIRED_ENV_VARS=
     depends_on:
       db:

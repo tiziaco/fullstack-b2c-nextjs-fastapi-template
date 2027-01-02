@@ -125,7 +125,8 @@ cp server/.env.example server/.env.development
 cp web-app/apps/web/.env.example web-app/apps/web/.env.local
 ```
 
-Required variables include Clerk API keys, database credentials, and OpenAI/Langfuse keys.
+Required variables include Clerk API keys, database credentials, and Langfuse keys.
+`OPENAI_API_KEY` is only needed for the AI features; leave it empty without them.
 
 ### Clerk
 

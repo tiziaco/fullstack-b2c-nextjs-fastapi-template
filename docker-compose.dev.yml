@@ -58,7 +58,7 @@ services:
       - APP_ENV=${APP_ENV:-development}
       - POSTGRES_HOST=db  # Override for Docker networking
       - POSTGRES_PORT=5432
-      # Migrations don't call an LLM; a missing key must not fail a deploy.
+      # Migrations don't receive webhooks; a missing signing secret must not fail them.
       - REQUIRED_ENV_VARS=
     depends_on:
       db:
