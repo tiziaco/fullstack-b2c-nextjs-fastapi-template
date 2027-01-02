@@ -1,15 +1,17 @@
-"""Tests for get_db_session's transaction boundary."""
+"""Tests for get_db_session's transaction boundary and its error logging."""
 
 from typing import Any, Optional
+from unittest.mock import MagicMock, patch
 
 import pytest
 from fastapi import FastAPI
+from fastapi.exceptions import RequestValidationError
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.exc import IntegrityError
 
 from app.api.dependencies.database import DbSession
 from app.exceptions.base import NotFoundError, ServiceError
-from app.exceptions.handlers import service_exception_handler
+from app.exceptions.handlers import service_exception_handler, validation_exception_handler
 
 pytestmark = pytest.mark.unit
 
@@ -43,6 +45,7 @@ async def _post(
     app = FastAPI()
     app.state.session_factory = lambda: _StubSession(events, commit_error)
     app.add_exception_handler(ServiceError, service_exception_handler)
+    app.add_exception_handler(RequestValidationError, validation_exception_handler)
 
     @app.post("/items/{item_id}")
     async def write(item_id: int, db_session: DbSession) -> dict[str, bool]:
@@ -83,3 +86,38 @@ class TestTransactionBoundary:
 
         assert await _post(events, route_error=NotFoundError("gone")) == 404
         assert events == ["handler", "rollback", "close", "body"]
+
+
+def _session_errors(logger: MagicMock) -> list:
+    return [call for call in logger.exception.call_args_list if call.args[0] == "database_session_error"]
+
+
+class TestErrorLogging:
+    """database_session_error is for failures that no other handler logs."""
+
+    @pytest.fixture
+    def logger(self):
+        with patch("app.api.dependencies.database.logger") as logger:
+            yield logger
+
+    async def test_a_404_is_not_logged_as_a_session_error(self, logger):
+        events: list[str] = []
+
+        assert await _post(events, route_error=NotFoundError("gone")) == 404
+        assert _session_errors(logger) == []
+        assert "rollback" in events
+
+    async def test_a_422_is_not_logged_as_a_session_error(self, logger):
+        events: list[str] = []
+
+        assert await _post(events, path="/items/not-a-number") == 422
+        assert _session_errors(logger) == []
+        assert "rollback" in events
+
+    async def test_an_unexpected_exception_is_logged_with_its_traceback(self, logger):
+        events: list[str] = []
+
+        assert await _post(events, route_error=RuntimeError("boom")) == 500
+        # logger.exception() is what attaches the traceback.
+        assert len(_session_errors(logger)) == 1
+        assert "rollback" in events

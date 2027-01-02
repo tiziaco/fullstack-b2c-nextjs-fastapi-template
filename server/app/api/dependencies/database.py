@@ -10,6 +10,7 @@ from fastapi import (
     Depends,
     Request,
 )
+from fastapi.exceptions import RequestValidationError
 from sqlalchemy.exc import (
     DBAPIError,
     IntegrityError,
@@ -22,6 +23,7 @@ from app.exceptions.base import (
     DatabaseConflictError,
     DatabaseConnectionError,
     DatabaseError,
+    ServiceError,
 )
 
 
@@ -96,6 +98,10 @@ async def get_db_session(request: Request) -> AsyncGenerator[AsyncSession, None]
         raise DatabaseError(
             "Database API error",
         ) from e
+    except (ServiceError, RequestValidationError):
+        # Their own exception handlers log them.
+        await session.rollback()
+        raise
     except Exception as e:
         await session.rollback()
         logger.exception("database_session_error", error=str(e))
