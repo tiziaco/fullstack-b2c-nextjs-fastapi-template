@@ -21,7 +21,7 @@ app/
 ├── server/               # FastAPI backend (Python 3.13, uv)
 ├── web-app/              # Next.js monorepo (pnpm workspaces)
 │   ├── apps/
-│   │   └── web/                # The application (port 3000)
+│   │   └── web/                # The application (port 4900 in main)
 │   └── packages/
 │       ├── api-client/        # @app/api-client — generated API client from the OpenAPI spec
 │       ├── auth/              # @app/auth — AuthProvider, useAppAuth(), Role enum, getUserRole()
@@ -47,75 +47,28 @@ There are two ways to run this app, and **they are mutually exclusive**:
 - **Native path** — app processes on the host, Postgres still in Docker
   (VS Code's `Dev: *` tasks). Needs its own host-side tunnel.
 
-They collide on two resources: host ports **3000 and 8100**, which the
-compose services publish; and the single static **`NGROK_DOMAIN`**, claimed by
-both the `ngrok` compose service and `make dev-tunnel`. Stop one path before
-starting the other — `make dev-preflight` checks the ports and fails with a
-pointer rather than letting the servers die on a bind error.
+They collide on two resources: the web and API host ports (**4900 and 4904** in the
+main checkout), which the compose services publish; and the single static
+**`NGROK_DOMAIN`**, claimed by both the `ngrok` compose service and `make dev-tunnel`.
+Stop one path before starting the other — `make dev-preflight` checks the ports and
+fails with a pointer rather than letting the servers die on a bind error.
 
-### Native dev
+The commands for each path — first-run env files, URLs, the VS Code `Dev: *` tasks, the
+ngrok tunnel, and where migrations run — are in the `/run-stack` skill. `make help`
+lists every root target.
 
-```bash
-make dev-preflight      # verify ports 8100/3000 are free
-make dev-tunnel         # ngrok: https://$NGROK_DOMAIN -> localhost:8100
-```
+### Parallel worktrees
 
-`NGROK_DOMAIN` and `NGROK_AUTHTOKEN` come from the root `.env` (loaded by the
-Makefile via `-include`), not from your shell — so run the target rather than
-`ngrok` directly. It passes `--authtoken` explicitly, for the reason in
-[`docs/setup/clerk-webhooks.md`](docs/setup/clerk-webhooks.md).
+A linked git worktree runs beside the main checkout on its own web and API ports. It
+uses main's database until `make worktree-init` gives it its own. Slots, setup and
+teardown are in the `/worktrees` skill; these hold regardless:
 
-In VS Code, `Dev: All` (⇧⌘B) chains preflight → start db → migrate → API server
-and the web app. `Dev: All + Tunnel` adds the tunnel, for Clerk webhook work.
-Migrations are **not** applied automatically on this path the way the Docker
-`migrate` service does it — `Dev: Migrate` runs `make migrate ENV=development`
-on the host.
-
-### Docker
-
-The root `Makefile` manages the full Docker Compose stack.
-
-```bash
-# Start
-make docker-run         # full stack: web app, server, db, prometheus, grafana, cadvisor, ngrok (dev)
-make docker-run-core    # core only: web app, server, db
-make docker-run-db      # database only (ENV=development|staging|production)
-
-# Build
-make docker-build       # build all services
-make docker-build-web   # build web-app only
-make docker-build-api   # build server only
-
-# Migrations (applied automatically on `docker-run*`; these are for on-demand use)
-make docker-migrate         # apply Alembic migrations in a one-shot container
-make docker-migrate-status  # print the database's current revision
-
-# Logs
-make docker-logs        # follow all services
-make docker-logs-core   # follow core services only
-
-# Stop / clean
-make docker-stop        # stop all services
-make clean              # stop + remove containers, volumes, networks
-make rebuild            # clean + full stack
-make rebuild-core       # clean + core stack
-```
-
-### Service URLs (Docker)
-
-| Service           | URL                        |
-|-------------------|----------------------------|
-| Web App           | http://localhost:3000      |
-| API server        | http://localhost:8100      |
-| Swagger docs      | http://localhost:8100/docs |
-| Prometheus        | http://localhost:9090      |
-| Grafana           | http://localhost:3001      |
-| cAdvisor          | http://localhost:8080      |
-| PostgreSQL        | localhost:5434             |
-| ngrok (dev only)  | n/a                        |
-
-`ngrok` (dev only) tunnels `server:8000` for Clerk webhook delivery. Compose
-publishes no host port for it, so its inspection dashboard has no fixed URL.
+- **Create with `make worktree-new`, never `claude --worktree`**, and run
+  `make worktree-clean` before removing one. Orca does both through `orca.yaml`.
+- **Run `make worktree-init` before writing or running a migration, or upgrading
+  LangGraph or Mem0.** Until then both would act on main's database.
+- **Never hand-merge `server/openapi.json` or the generated client** — take either
+  side, run `make gen-contract`, and commit what it produces.
 
 ---
 
@@ -167,13 +120,7 @@ not whatever `env_file:` the service declares.
 
 ## Environment Setup
 
-Each service has its own env file. Copy examples and fill in values before first run:
-
-```bash
-cp .env.example .env   # required by the root Makefile (APP_ENV, GRAFANA_ADMIN_PASSWORD, etc.)
-cp server/.env.example server/.env.development
-cp web-app/apps/web/.env.example web-app/apps/web/.env.local
-```
+Each service has its own env file; `/run-stack` has the copy commands for a fresh clone.
 
 Required secrets: Clerk API keys, database credentials, OpenAI key, Langfuse key.
 

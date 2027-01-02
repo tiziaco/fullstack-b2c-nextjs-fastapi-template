@@ -32,11 +32,18 @@ check "no bare 'app' network in prod compose" \
 check "app-network declared in dev compose"  grep -q "app-network:" docker-compose.dev.yml
 check "app-network declared in prod compose" grep -q "app-network:" docker-compose.prod.yml
 
-# Host port 5432 collides with other projects on a shared machine. The db host
-# binding must stay configurable, and the server must keep reaching db on the
-# CONTAINER port 5432 regardless of what the host binding is set to.
-check "db host port is configurable, not hardcoded 5432" \
-  bash -c 'grep -q "POSTGRES_HOST_PORT" docker-compose.dev.yml && ! grep -qE "^\s+- \"?5432:5432" docker-compose.dev.yml'
+# Host ports and container names are host-wide, and every git worktree runs its own
+# copy of this stack. Each host binding must be a variable (`make worktree-setup`
+# assigns them), no container may have a fixed name, and the server must keep
+# reaching db on the CONTAINER port 5432 whatever the host binding is.
+check "dev compose pins no container_name" \
+  bash -c '! grep -qE "^\s+container_name:" docker-compose.dev.yml'
+check "every dev host port is a variable" \
+  bash -c '! grep -qE "^\s+- \"?[0-9]+:[0-9]+" docker-compose.dev.yml'
+check "db publishes POSTGRES_PORT" \
+  grep -q '\${POSTGRES_PORT:-4906}:5432' docker-compose.dev.yml
+check "POSTGRES_HOST_PORT is gone" \
+  bash -c '! grep -q POSTGRES_HOST_PORT Makefile server/Makefile docker-compose.dev.yml .env.example server/.env.example'
 check "server pins container-side POSTGRES_PORT" \
   grep -q "POSTGRES_PORT=5432" docker-compose.dev.yml
 check "web-app package name is web-app"      grep -q '"name": "web-app"' web-app/package.json

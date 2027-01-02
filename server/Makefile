@@ -19,10 +19,16 @@ COMPOSE_FILE ?= ../docker-compose.dev.yml
 -include ../web-app/apps/web/.env.local
 .EXPORT_ALL_VARIABLES:
 
-# Host port for the native (non-Docker) server. 8000 collides with other
-# projects on the same machine; keep this in step with API_HOST_PORT in the
-# root Makefile, which publishes the same port from the container.
-PORT ?= 8100
+# Host port for the native (non-Docker) server. Follows API_HOST_PORT from the
+# root .env (included above), the variable compose publishes the container on.
+API_HOST_PORT ?= 4904
+PORT ?= $(API_HOST_PORT)
+
+# These drive the root compose file, so a worktree without its own stack must not
+# run them (scripts/worktree/require.sh).
+docker-run docker-stop docker-stop-server: guard-stack
+guard-stack:
+	@../scripts/worktree/require.sh stack "$(MAKECMDGOALS)"
 
 set-env:
 	@if [ -z "$(ENV)" ]; then \
@@ -191,20 +197,7 @@ docker-stop-server:
 	@./scripts/stop-docker.sh $(ENV)
 
 docker-run-db:
-	@if [ -z "$(ENV)" ]; then \
-		echo "ENV is not set. Usage: make docker-run-db ENV=development|staging|production"; \
-		exit 1; \
-	fi
-	@if [ "$(ENV)" != "development" ] && [ "$(ENV)" != "staging" ] && [ "$(ENV)" != "production" ]; then \
-		echo "ENV is not valid. Must be one of: development, staging, production"; \
-		exit 1; \
-	fi
-	@ENV_FILE=.env.$(ENV); \
-	if [ ! -f $$ENV_FILE ]; then \
-		echo "Environment file $$ENV_FILE not found. Please create it."; \
-		exit 1; \
-	fi; \
-	APP_ENV=$(ENV) $(DOCKER_COMPOSE) -f $(COMPOSE_FILE) --env-file $$ENV_FILE up -d db
+	@$(MAKE) -C .. docker-run-db
 
 # Migrations
 migrate:
@@ -304,7 +297,7 @@ help:
 	@echo "  docker-build: Build default Docker image"
 	@echo "  docker-build-env ENV=<environment>: Build Docker image for specific environment"
 	@echo "  docker-run: Start the development stack (server + db)"
-	@echo "  docker-run-db ENV=<environment>: Start the database only"
+	@echo "  docker-run-db: Start this checkout's database (main's, in a light worktree)"
 	@echo "  docker-logs ENV=<environment>: Follow logs from the server and db containers"
 	@echo "  docker-stop ENV=<environment>: Stop the whole stack, database included"
 	@echo "  docker-logs-server ENV=<environment>: Follow logs from the server container only"

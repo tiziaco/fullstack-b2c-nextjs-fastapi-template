@@ -1,6 +1,9 @@
+# No container_name anywhere: a container name is host-global, and every promoted
+# git worktree runs its own copy of this stack under its own COMPOSE_PROJECT_NAME
+# (`make worktree-init`). Service DNS (`db`, `server:8000`) is per-project
+# network, so it is unaffected. Same rule as docker-compose.prod.yml.
 services:
   web:
-    container_name: web
     env_file:
       - ./web-app/apps/web/.env.local
     build:
@@ -8,7 +11,7 @@ services:
       dockerfile: Dockerfile
       args:
         APP_NAME: web
-        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:${API_HOST_PORT:-8100}}
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:${API_HOST_PORT:-4904}}
         NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY:?required at build time - Next.js inlines it. Set it in web-app/apps/*/.env.local (the Makefile exports it) or in the Dokploy environment}
         NEXT_PUBLIC_CLERK_SIGN_IN_URL: ${NEXT_PUBLIC_CLERK_SIGN_IN_URL:-/sign-in}
         NEXT_PUBLIC_CLERK_SIGN_UP_URL: ${NEXT_PUBLIC_CLERK_SIGN_UP_URL:-/sign-up}
@@ -23,7 +26,7 @@ services:
       - API_INTERNAL_URL=${API_INTERNAL_URL:-http://server:8000}
     restart: always
     ports:
-      - "${WEB_HOST_PORT:-3000}:3000"
+      - "${WEB_HOST_PORT:-4900}:3000"
     networks:
       - app-network
 
@@ -32,7 +35,6 @@ services:
   # `up` instead of starting an app against a stale schema.
   # Shares `server`'s image tag by construction — keep the env config in sync.
   migrate:
-    container_name: migrate
     image: ${COMPOSE_PROJECT_NAME}-server
     build:
       context: ./server
@@ -68,7 +70,6 @@ services:
       - app-network
 
   server:
-    container_name: server
     image: ${COMPOSE_PROJECT_NAME}-server
     build:
       context: ./server
@@ -79,7 +80,7 @@ services:
       # so it is overridable via API_HOST_PORT in the root .env. The container
       # port stays 8000 — the healthcheck below, prometheus' `server:8000`
       # target and the ngrok service all address it on the compose network.
-      - "${API_HOST_PORT:-8100}:8000"
+      - "${API_HOST_PORT:-4904}:8000"
     volumes:
       - ./server/app:/app/app
       - ./server/alembic:/app/alembic
@@ -121,7 +122,6 @@ services:
   # stored as a bare hostname (matches the ngrok dashboard and
   # docs/setup/clerk-webhooks.md), so the scheme is prepended here.
   ngrok:
-    container_name: ngrok
     image: ngrok/ngrok:latest
     command: http server:8000 --url=https://${NGROK_DOMAIN}
     environment:
@@ -132,12 +132,13 @@ services:
       - app-network
 
   db:
-    container_name: db
     image: pgvector/pgvector:pg16
     env_file:
       - ./server/.env.${APP_ENV:-development}
     ports:
-      - "${POSTGRES_HOST_PORT:-5434}:5432"
+      # Published on the server's own POSTGRES_PORT, so the native server and
+      # this binding share one value. The root Makefile hands it to Compose.
+      - "${POSTGRES_PORT:-4906}:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
@@ -152,7 +153,7 @@ services:
   prometheus:
     image: prom/prometheus:latest
     ports:
-      - "9090:9090"
+      - "${PROMETHEUS_HOST_PORT:-4908}:9090"
     volumes:
       - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
     command:
@@ -167,7 +168,7 @@ services:
   grafana:
     image: grafana/grafana:latest
     ports:
-      - "3001:3000"
+      - "${GRAFANA_HOST_PORT:-4907}:3000"
     volumes:
       - grafana-storage:/var/lib/grafana
       - ./infra/grafana/dashboards:/etc/grafana/provisioning/dashboards
@@ -183,7 +184,7 @@ services:
     image: gcr.io/cadvisor/cadvisor:latest
     privileged: true
     ports:
-      - "8080:8080"
+      - "${CADVISOR_HOST_PORT:-4909}:8080"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - /:/rootfs:ro

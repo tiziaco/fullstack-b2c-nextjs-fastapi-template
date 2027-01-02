@@ -1,16 +1,19 @@
-.PHONY: help dev-preflight dev-tunnel check check-server check-web test-web gen-contract check-contract deploy-check clerk-bootstrap-env clerk-bootstrap-oauth clerk-pull-config clerk-apply-config clerk-check-config clerk-seed-users docker-build docker-build-web docker-build-api docker-run docker-run-core docker-run-db docker-migrate docker-migrate-status docker-stop docker-logs docker-logs-core clean rebuild rebuild-core
+.PHONY: help dev-preflight dev-db dev-web dev-kill dev-tunnel worktree-new worktree-setup worktree-init worktree-clean guard-main guard-stack test-scripts check check-server check-web test-web gen-contract check-contract deploy-check clerk-bootstrap-env clerk-bootstrap-oauth clerk-pull-config clerk-apply-config clerk-check-config clerk-seed-users docker-build docker-build-web docker-build-api docker-run docker-run-core docker-run-db docker-migrate docker-migrate-status docker-stop docker-logs docker-logs-core clean rebuild rebuild-core
 
 DOCKER_COMPOSE ?= docker-compose
 COMPOSE_FILE ?= docker-compose.dev.yml
-# Host port for postgres. 5432 collides with other projects on the same
-# machine, so it is overridable: set POSTGRES_HOST_PORT in the root .env.
-POSTGRES_HOST_PORT ?= 5434
-# Host port for the API server, for the same reason: 8000 is what every other
-# FastAPI/Django project on the machine also reaches for. Inside Docker the
-# server still listens on 8000 — this is only the host-side binding, so the
-# compose healthcheck, the prometheus target and `server:8000` are unaffected.
-# Overridable: set API_HOST_PORT in the root .env.
-API_HOST_PORT ?= 8100
+# Host ports sit in one 49xx block, clear of what other projects on the machine
+# reach for (3000, 5432, 8000, 8080, 9090). Each base ends in its own digit, so a
+# worktree slot (+10·N) owns one decade. These are host-side bindings only: inside
+# Docker the server still listens on 8000 and the web app on 3000, so the
+# healthcheck, the prometheus target and `server:8000` are unaffected. Overridable
+# in the root .env. Postgres (4906) is read from server/.env.<env> below.
+WEB_HOST_PORT ?= 4900
+API_HOST_PORT ?= 4904
+# Monitoring, published only by `make docker-run`, which runs only in main.
+GRAFANA_HOST_PORT ?= 4907
+PROMETHEUS_HOST_PORT ?= 4908
+CADVISOR_HOST_PORT ?= 4909
 ENV ?= development
 # Which server/.env.<env> `make deploy-check` runs the deploy stack against.
 DEPLOY_ENV ?= staging
@@ -28,17 +31,34 @@ CLERK_APP_NAME ?= B2C Template Dev
 -include web-app/apps/web/.env.local
 .EXPORT_ALL_VARIABLES:
 
+# Host port for postgres: the server's POSTGRES_PORT, read here because Compose
+# publishes db on it and only sees what this Makefile exports.
+POSTGRES_PORT := $(or $(shell sed -nE 's/^[[:space:]]*(export[[:space:]]+)?POSTGRES_PORT=[^0-9]*([0-9]+).*/\2/p' server/.env.$(or $(APP_ENV),development) 2>/dev/null | tail -n 1),4906)
+
 # Default target
 help:
 	@echo "Native Dev Commands (no Docker for the app processes):"
-	@echo "  make dev-preflight      - Check ports $(API_HOST_PORT)/3000 are free"
+	@echo "  make dev-preflight      - Check ports $(WEB_HOST_PORT)/$(API_HOST_PORT) are free"
+	@echo "  make dev-db             - Start the database and migrate it; in a light worktree, only start main's"
+	@echo "  make dev-web            - Web app (next dev) on port $(WEB_HOST_PORT)"
+	@echo "  make dev-kill           - Stop this checkout's dev servers on $(WEB_HOST_PORT), $(API_HOST_PORT) and 4040"
 	@echo "  make dev-tunnel         - ngrok tunnel from NGROK_DOMAIN to localhost:$(API_HOST_PORT)"
+	@echo ""
+	@echo "Parallel worktrees (the worktrees skill):"
+	@echo "  make worktree-new NAME=<name> [BRANCH=<branch>] [PROMOTE=1 [COPY_DATA=1]]"
+	@echo "                          - Create .claude/worktrees/<name> on BRANCH (default feat/<name>) and set it up"
+	@echo "  make worktree-setup     - In a linked worktree: env files, its own ports, deps; main's database"
+	@echo "  make worktree-init [COPY_DATA=1]"
+	@echo "                          - In a linked worktree: promote it to its own database (before a migration, or for"
+	@echo "                            Docker), empty or with a copy of main's data"
+	@echo "  make worktree-clean     - In a linked worktree: stop its dev servers, remove its containers, volume, images"
 	@echo ""
 	@echo "Checks:"
 	@echo "  make check              - Lint and format-check both sides (what the pre-push hook runs)"
 	@echo "  make check-server       - ruff check + ruff format --check"
 	@echo "  make check-web          - pnpm lint + pnpm format:check"
 	@echo "  make test-web           - Vitest unit and component tests (web-app)"
+	@echo "  make test-scripts       - Tests of scripts/worktree (no Docker)"
 	@echo ""
 	@echo "Contract:"
 	@echo "  make gen-contract       - Re-export openapi.json and regenerate the typed API client"
@@ -61,7 +81,7 @@ help:
 	@echo "Up/Down Commands:"
 	@echo "  make docker-run         - Start full stack (web-app, server, db, prometheus, grafana, cadvisor, ngrok)"
 	@echo "  make docker-run-core    - Start core services only (web-app, server, db)"
-	@echo "  make docker-run-db      - Start database only (requires ENV)"
+	@echo "  make docker-run-db      - Start this checkout's database (main's, in a light worktree)"
 	@echo "  make docker-stop        - Stop all services"
 	@echo ""
 	@echo "Migrations:"
@@ -84,16 +104,28 @@ help:
 # -sTCP:LISTEN matters: a bare `lsof -ti :PORT` also matches outbound
 # connections and dead CLOSED sockets, neither of which blocks a bind.
 dev-preflight:
-	@for port in $(API_HOST_PORT) 3000; do \
+	@for port in $(WEB_HOST_PORT) $(API_HOST_PORT); do \
 		pids=$$(lsof -ti :$$port -sTCP:LISTEN 2>/dev/null); \
 		if [ -n "$$pids" ]; then \
 			echo "❌ Port $$port is already in use (PIDs: $$pids)."; \
-			echo "   The Docker stack publishes 3000 and $(API_HOST_PORT) — run 'make docker-stop',"; \
-			echo "   or use the 'Dev: Kill All' task if a previous native run is still alive."; \
+			echo "   The Docker stack publishes $(WEB_HOST_PORT) and $(API_HOST_PORT) — run 'make docker-stop',"; \
+			echo "   or 'make dev-kill' if a previous native run is still alive."; \
 			exit 1; \
 		fi; \
 	done
-	@echo "✅ Ports $(API_HOST_PORT), 3000 are free"
+	@echo "✅ Ports $(WEB_HOST_PORT), $(API_HOST_PORT) are free"
+
+dev-db:
+	@./scripts/worktree/dev_db.sh
+
+# Through make rather than `pnpm dev:web` directly: only the Makefile has read
+# the root .env that says which port this checkout owns.
+dev-web:
+	@cd web-app && PORT=$(WEB_HOST_PORT) pnpm dev:web
+
+# 4040 is dev-tunnel's ngrok inspector.
+dev-kill:
+	@./scripts/worktree/dev_kill.sh $(WEB_HOST_PORT) $(API_HOST_PORT) 4040
 
 # Host-side tunnel. The compose `ngrok` service forwards to `server:8000`,
 # which only resolves on the compose network — hence a separate target.
@@ -123,6 +155,30 @@ dev-tunnel:
 	@echo "🌐 Tunnelling https://$(NGROK_DOMAIN) -> localhost:$(API_HOST_PORT)"
 	@ngrok http $(API_HOST_PORT) --url=https://$(NGROK_DOMAIN) --authtoken $(NGROK_AUTHTOKEN)
 
+# A linked git worktree runs on its own ports and shares the main checkout's
+# database after setup; it has its own stack after init. The logic is in
+# scripts/worktree/lib.sh.
+worktree-new:
+	@./scripts/worktree/new.sh "$(NAME)" "$(BRANCH)" "$(PROMOTE)"
+
+worktree-setup:
+	@./scripts/worktree/setup.sh
+
+# COPY_DATA reaches the script through .EXPORT_ALL_VARIABLES.
+worktree-init:
+	@./scripts/worktree/init.sh
+
+worktree-clean:
+	@./scripts/worktree/clean.sh
+
+# First in the prerequisites of whatever a linked worktree must not run: always
+# (guard-main), or until it has its own stack (guard-stack).
+guard-main:
+	@./scripts/worktree/require.sh main "$(MAKECMDGOALS)"
+
+guard-stack:
+	@./scripts/worktree/require.sh stack "$(MAKECMDGOALS)"
+
 # Read-only checks: nothing here rewrites a file. `make format` (server) and
 # `pnpm format` (web-app) are the fixers. The pre-push hook runs the side
 # whose files changed; run `make check` by hand to run both.
@@ -143,6 +199,9 @@ check-web:
 # process. vitest.config.mts pins NODE_ENV=test for every entry point instead.
 test-web:
 	@cd web-app && pnpm -s test
+
+test-scripts:
+	@./scripts/worktree/test.sh
 
 # The OpenAPI spec and the generated API client are committed artifacts. This
 # regenerates both and fails if the committed versions are stale.
@@ -197,7 +256,7 @@ deploy-check:
 # Deliberately NOT wired into docker-run or the VS Code "Dev:" chain: exporting
 # the spec imports app.main, so a half-finished refactor would block the stack
 # from starting. Drift is the normal state while a route is being written.
-docker-build docker-build-web: check-contract
+docker-build docker-build-web: guard-stack check-contract
 
 # Build commands
 # `migrate` is intentionally absent from these service lists: it shares
@@ -213,75 +272,57 @@ docker-build-web:
 	@$(DOCKER_COMPOSE) -f $(COMPOSE_FILE) build web
 	@echo "✅ web-app built"
 
-docker-build-api:
+docker-build-api: guard-stack
 	@echo "🔨 Building server service..."
 	@$(DOCKER_COMPOSE) -f $(COMPOSE_FILE) build server
 	@echo "✅ server built"
 
 # Full stack - all services including monitoring
-docker-run:
+docker-run: guard-main
 	@echo "🚀 Starting full stack (development mode)"
 	@echo "Services: web, server, db, prometheus, grafana, cadvisor, ngrok"
 	@$(DOCKER_COMPOSE) -f $(COMPOSE_FILE) up -d
 	@echo ""
 	@echo "✅ Full stack is running!"
-	@echo "   Web App:             http://localhost:3000"
+	@echo "   Web App:             http://localhost:$(WEB_HOST_PORT)"
 	@echo "   Server:              http://localhost:$(API_HOST_PORT)"
-	@echo "   Prometheus:          http://localhost:9090"
-	@echo "   Grafana:             http://localhost:3001 (admin / GRAFANA_ADMIN_PASSWORD)"
-	@echo "   cAdvisor:            http://localhost:8080"
-	@echo "   Database:            localhost:$(POSTGRES_HOST_PORT)"
+	@echo "   Prometheus:          http://localhost:$(PROMETHEUS_HOST_PORT)"
+	@echo "   Grafana:             http://localhost:$(GRAFANA_HOST_PORT) (admin / GRAFANA_ADMIN_PASSWORD)"
+	@echo "   cAdvisor:            http://localhost:$(CADVISOR_HOST_PORT)"
+	@echo "   Database:            localhost:$(POSTGRES_PORT)"
 
 # Core stack - essential services only (no monitoring)
 # `migrate` is not in the service list because compose starts the full
 # depends_on closure of the requested services: it runs, and must exit 0,
 # before `server` starts.
-docker-run-core:
+docker-run-core: guard-stack
 	@echo "🚀 Starting core stack (essential services only)"
 	@echo "Services: web, server, db"
 	@$(DOCKER_COMPOSE) -f $(COMPOSE_FILE) up -d web server db
 	@echo ""
 	@echo "✅ Core stack is running!"
-	@echo "   Web App:             http://localhost:3000"
+	@echo "   Web App:             http://localhost:$(WEB_HOST_PORT)"
 	@echo "   Server:              http://localhost:$(API_HOST_PORT)"
-	@echo "   Database:            localhost:$(POSTGRES_HOST_PORT)"
+	@echo "   Database:            localhost:$(POSTGRES_PORT)"
 
-# Database only - for local development
-# `--wait` blocks on the pg_isready healthcheck so callers that connect
-# immediately (e.g. `make migrate`) don't race a cold start.
+# Database only. The checkout decides which: its own, or main's in a light worktree.
 docker-run-db:
-	@if [ -z "$(ENV)" ]; then \
-		echo "ENV is not set. Usage: make docker-run-db ENV=development|staging|production"; \
-		exit 1; \
-	fi
-	@if [ "$(ENV)" != "development" ] && [ "$(ENV)" != "staging" ] && [ "$(ENV)" != "production" ]; then \
-		echo "ENV is not valid. Must be one of: development, staging, production"; \
-		exit 1; \
-	fi
-	@ENV_FILE=server/.env.$(ENV); \
-	if [ ! -f $$ENV_FILE ]; then \
-		echo "Environment file $$ENV_FILE not found. Please create it."; \
-		exit 1; \
-	fi; \
-	APP_ENV=$(ENV) $(DOCKER_COMPOSE) -f $(COMPOSE_FILE) --env-file $$ENV_FILE up -d --wait db
-	@echo ""
-	@echo "✅ Database is running!"
-	@echo "   Database:            localhost:$(POSTGRES_HOST_PORT)"
+	@./scripts/worktree/run_db.sh
 
 # Migrations
 # The `docker-run*` targets already apply migrations via the `migrate` service,
 # which `server` depends on. These targets are for applying or inspecting
 # migrations on demand without starting the app.
-docker-migrate:
+docker-migrate: guard-stack
 	@echo "🗄  Applying database migrations..."
 	@$(DOCKER_COMPOSE) -f $(COMPOSE_FILE) run --rm --build migrate
 	@echo "✅ Migrations applied"
 
-docker-migrate-status:
+docker-migrate-status: guard-stack
 	@$(DOCKER_COMPOSE) -f $(COMPOSE_FILE) run --rm migrate python -m alembic current
 
 # Stop all services
-docker-stop:
+docker-stop: guard-stack
 	@echo "📛 Stopping all services..."
 	@$(DOCKER_COMPOSE) -f $(COMPOSE_FILE) down
 	@echo "✅ All services stopped"
@@ -296,14 +337,14 @@ docker-logs-core:
 	@$(DOCKER_COMPOSE) -f $(COMPOSE_FILE) logs -f web server migrate db
 
 # Clean up everything
-clean:
+clean: guard-main
 	@echo "🧹 Performing full cleanup (containers, images, cache, volumes)..."
 	@$(DOCKER_COMPOSE) -f $(COMPOSE_FILE) down -v
 	@docker rmi -f $$($(DOCKER_COMPOSE) -f $(COMPOSE_FILE) images -q 2>/dev/null) 2>/dev/null || true
 	@docker builder prune -af
 	@echo "✅ Full cleanup complete"
 
-# Rebuild and start fresh
+# Rebuild and start fresh. Main only, through clean's guard.
 rebuild: clean docker-run
 
 rebuild-core: clean docker-run-core

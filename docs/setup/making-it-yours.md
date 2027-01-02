@@ -71,6 +71,7 @@ shape works; `src/app/layout.tsx` links the favicon.
 | `COMPOSE_PROJECT_NAME` | root `.env` | Compose project, image tags, **and every Traefik router/service label** in `docker-compose.prod.yml` |
 | `PROJECT_NAME` | `server/.env.<env>` | the image tag built by `make -C server docker-build`, and nothing else |
 | fallback image name | `server/scripts/docker-image-name.sh` | used when `PROJECT_NAME` is unset on a fresh clone |
+| `*_HOST_PORT`, and `POSTGRES_PORT` in `server/.env.development` | root `.env` and its example | local host ports. **Give each project its own block of 100** (this one is 49xx), so its main checkout and nine worktrees never meet another project's |
 | `WEB_DOMAIN`, `API_DOMAIN` | deploy environment | the hostnames Traefik routes |
 
 > `PROJECT_NAME` is **not** the API's title, despite the name. It tags Docker artifacts.

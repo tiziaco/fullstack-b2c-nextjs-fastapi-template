@@ -3,7 +3,7 @@
 The template's application — the app users sign in to. It ships with no example
 domain; `/home` is the one placeholder page to replace.
 
-Runs on **http://localhost:3000**.
+Runs on **http://localhost:4900** in the main checkout; a git worktree has its own port.
 
 ---
 
@@ -32,7 +32,7 @@ cp .env.example .env.local
 Edit `.env.local` and fill in your Clerk API keys and other required values:
 
 ```env
-NEXT_PUBLIC_API_URL=http://localhost:8100
+NEXT_PUBLIC_API_URL=http://localhost:4904
 
 NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_test_...
 CLERK_SECRET_KEY=sk_test_...
@@ -65,14 +65,11 @@ pnpm install
 ### 3. Run the dev server
 
 ```bash
-# from web-app/
-pnpm dev:web
-
-# or from this directory
-pnpm dev
+# from the repo root: it knows this checkout's port
+make dev-web
 ```
 
-The app will be available at http://localhost:3000.
+The app will be available at http://localhost:4900.
 
 ---
 

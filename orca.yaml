@@ -1,0 +1,10 @@
+# Orca runs these when it creates and deletes a workspace of this repository
+# (`worktrees` skill). Setup gives the worktree its env files, its own web and API
+# ports, and its dependencies; it uses the main checkout's database until
+# `make worktree-init`.
+scripts:
+  setup: make worktree-setup
+  archive: make worktree-clean
+
+# The agent starts once setup has finished, so it never runs before the dependencies exist.
+setupAgentStartupPolicy: wait-for-setup

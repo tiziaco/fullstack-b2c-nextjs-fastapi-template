@@ -29,7 +29,7 @@ Key variables in `.env.development`:
 ```bash
 APP_ENV=development
 POSTGRES_HOST=localhost
-POSTGRES_PORT=5434
+POSTGRES_PORT=4906
 POSTGRES_DB=mydb
 POSTGRES_USER=postgres
 POSTGRES_PASSWORD=postgres
@@ -83,7 +83,7 @@ make format     # ruff format
 
 ## API
 
-Swagger UI: `http://localhost:8100/docs`
+Swagger UI: `http://localhost:4904/docs`
 
 `openapi.json` is a committed artifact, not a build output: it generates the
 frontend's typed client. After changing any route, run `make gen-contract` from

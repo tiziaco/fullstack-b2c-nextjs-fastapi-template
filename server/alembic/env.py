@@ -3,6 +3,7 @@
 import asyncio
 import os
 from logging.config import fileConfig
+from pathlib import Path
 
 from dotenv import load_dotenv
 from sqlalchemy import pool
@@ -15,7 +16,7 @@ from alembic import context
 # Load environment-specific .env file for host-side runs (`make migrate`).
 # override=False so real environment variables always win: inside a container
 # the compose `environment:` block sets POSTGRES_HOST=db, and a stray .env file
-# (which holds the HOST-side localhost:5434 values) must never redirect
+# (which holds the HOST-side localhost:4906 values) must never redirect
 # migrations at a different database than the one the app talks to.
 app_env = os.getenv("APP_ENV", "development")
 env_file = f".env.{app_env}"
@@ -30,6 +31,11 @@ from app.models.conversation import Conversation
 
 # Import all models to register with SQLModel metadata
 from app.models.user import User
+from app.utils.worktree import migration_refusal
+
+# Here and not in the Makefile, so `uv run alembic` typed by hand stops too.
+if refusal := migration_refusal(Path(__file__).resolve().parents[2], settings.database.PORT):
+    raise SystemExit(refusal)
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
