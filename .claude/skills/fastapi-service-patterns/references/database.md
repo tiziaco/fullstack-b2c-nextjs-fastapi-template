@@ -145,8 +145,10 @@ LedgerDep = Annotated[Ledger, Depends(get_ledger, scope="function")]
 `get_db_session` translates SQLAlchemy errors automatically — don't re-catch them in repository or service code:
 
 - `IntegrityError` → `DatabaseConflictError` (409)
-- `OperationalError` → `DatabaseConnectionError` (503)
+- `OperationalError`, and SQLAlchemy's `TimeoutError` when the pool is exhausted → `DatabaseConnectionError` (503)
 - `DBAPIError` → `DatabaseError` (500)
+
+An unreachable server is a plain `OSError`, which is not translated: it is logged with its traceback and answered as a 500.
 
 The one valid exception is resolving a **race condition** on insert, where you re-query after rollback:
 

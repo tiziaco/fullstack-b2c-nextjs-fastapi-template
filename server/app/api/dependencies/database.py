@@ -17,6 +17,7 @@ from sqlalchemy.exc import (
     IntegrityError,
     OperationalError,
 )
+from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.logging import logger
@@ -87,7 +88,7 @@ async def get_db_session(request: Request) -> AsyncGenerator[AsyncSession, None]
         raise DatabaseConflictError(
             "Database constraint violation",
         ) from e
-    except OperationalError as e:
+    except (OperationalError, PoolTimeoutError) as e:
         await session.rollback()
         logger.exception("database_operational_error", error=str(e))
         raise DatabaseConnectionError(
@@ -104,6 +105,8 @@ async def get_db_session(request: Request) -> AsyncGenerator[AsyncSession, None]
         await session.rollback()
         raise
     except Exception as e:
+        # An unreachable server lands here as an OSError. It is not translated to
+        # a 503, because failed calls to other services are OSErrors too.
         await session.rollback()
         logger.exception("database_session_error", error=str(e))
         raise

@@ -6,6 +6,7 @@ import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.exc import DBAPIError, IntegrityError, OperationalError
+from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 
 from app.api.dependencies.authentication import CurrentUser, get_clerk_id, get_current_role
 from app.exceptions.base import AuthorizationError, ServiceError
@@ -39,10 +40,11 @@ class TestGetCurrentRole:
             await get_current_role(request)
 
 
-async def _get_me(error: Exception) -> tuple[int, list[str], list[str]]:
+async def _get_me(error: Exception) -> tuple[int, list[tuple[str, str]], list[tuple[str, str]]]:
     """Resolve the current user with `error` raised inside, over the real get_db_session.
 
-    Returns the status, and the events logged by the session and by the auth dependency.
+    Returns the status, and the (method, event) pairs logged by the session and by the
+    auth dependency. The method matters: only `exception` records the traceback.
     """
     app = FastAPI()
     app.state.session_factory = lambda: AsyncMock()
@@ -63,24 +65,26 @@ async def _get_me(error: Exception) -> tuple[int, list[str], list[str]]:
 
     return (
         status,
-        [call.args[0] for call in session_logger.method_calls],
-        [call.args[0] for call in auth_logger.method_calls],
+        [(call[0], call.args[0]) for call in session_logger.method_calls],
+        [(call[0], call.args[0]) for call in auth_logger.method_calls],
     )
 
 
 class TestGetCurrentUserFailures:
     @pytest.mark.parametrize(
-        "error_class,status,event",
+        "error,status,logged",
         [
-            (OperationalError, 503, "database_operational_error"),
-            (IntegrityError, 409, "database_integrity_error"),
-            (DBAPIError, 500, "database_api_error"),
+            (OperationalError("SELECT", {}, Exception("lost")), 503, ("exception", "database_operational_error")),
+            (PoolTimeoutError("pool exhausted"), 503, ("exception", "database_operational_error")),
+            (IntegrityError("INSERT", {}, Exception("duplicate")), 409, ("error", "database_integrity_error")),
+            (DBAPIError("SELECT", {}, Exception("driver")), 500, ("exception", "database_api_error")),
+            # What asyncpg raises when the server is unreachable.
+            (ConnectionRefusedError("refused"), 500, ("exception", "database_session_error")),
         ],
+        ids=["lost-connection", "pool-exhausted", "integrity", "driver", "unreachable-server"],
     )
-    async def test_a_database_error_is_logged_and_translated_by_the_session(self, error_class, status, event):
-        error = error_class("SELECT ...", {}, Exception("driver error"))
-
-        assert await _get_me(error) == (status, [event], [])
+    async def test_a_database_failure_is_logged_by_the_session_and_is_not_a_401(self, error, status, logged):
+        assert await _get_me(error) == (status, [logged], [])
 
     async def test_any_other_failure_is_a_401(self):
-        assert await _get_me(RuntimeError("no email")) == (401, [], ["user_provisioning_failed"])
+        assert await _get_me(RuntimeError("no email")) == (401, [], [("error", "user_provisioning_failed")])

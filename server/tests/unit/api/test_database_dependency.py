@@ -9,6 +9,7 @@ from fastapi.exceptions import RequestValidationError
 from httpx import ASGITransport, AsyncClient
 from slowapi.errors import RateLimitExceeded
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 
 from app.api.dependencies.database import DbSession
 from app.exceptions.base import NotFoundError, ServiceError
@@ -121,6 +122,13 @@ class TestErrorLogging:
 
         assert await _post(events, route_error=exceeded) == 429
         assert _session_errors(logger) == []
+        assert "rollback" in events
+
+    async def test_an_exhausted_pool_is_a_503_logged_as_an_operational_error(self, logger):
+        events: list[str] = []
+
+        assert await _post(events, route_error=PoolTimeoutError("pool exhausted")) == 503
+        assert [call.args[0] for call in logger.exception.call_args_list] == ["database_operational_error"]
         assert "rollback" in events
 
     async def test_an_unexpected_exception_is_logged_with_its_traceback(self, logger):

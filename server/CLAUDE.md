@@ -147,8 +147,10 @@ an error.
   refuses to start otherwise, because a request-scoped one would outlive the session.
 
 On a `ServiceError`, a request validation error or a rate limit (429) the session rolls
-back without logging: each has its own handler. Any other non-database exception is logged as
-`database_session_error` with its traceback.
+back without logging: each has its own handler. Database errors have
+their own events; anything else is logged as `database_session_error` with its traceback. That includes an unreachable database server:
+asyncpg raises a plain `OSError`, which failed calls to other services also are, so the
+client gets a 500. A lost connection or an exhausted pool is a 503.
 
 ---
 
@@ -260,7 +262,7 @@ mechanically. It needs no database.
   async def endpoint(user: Annotated[User, Depends(get_current_user)]):
   ```
 - Users are JIT-provisioned in the local DB on first request via `UserService`. A failure there
-  is a 401, except a SQLAlchemy `DBAPIError`, which `get_db_session` logs and translates
+  is a 401, except a `SQLAlchemyError` or `OSError`, which `get_db_session` logs and answers
 - Conversation ownership enforced by the `UserConversation` dependency
 
 **Role gating** is separate from identity. `CurrentRole` reads the `role` claim off
